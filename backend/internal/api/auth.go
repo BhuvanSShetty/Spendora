@@ -3,6 +3,7 @@ package api
 import (
 	"expensetracker/internal/httpx"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
 	"net/http"
@@ -37,6 +38,14 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		switch {
 		case strings.HasPrefix(parts[1],"et_capture_"):
 			p.UserID,p.CredentialID,err=s.store.AuthenticateCapture(r.Context(),parts[1])
+		case s.config.Environment=="local" && strings.Count(parts[1], ".") == 2:
+			var claims *jwt.RegisteredClaims
+			claims, err = s.parseLocalJWT(parts[1], "spendora-local-access")
+			if err == nil {
+				digest := sha256.Sum256([]byte(claims.ID))
+				p.UserID, err = s.localSessionUser(r.Context(), digest)
+				if err == nil && p.UserID != claims.Subject { err = domain.ErrForbidden }
+			}
 		case s.config.Environment=="local":
 			if subtle.ConstantTimeCompare([]byte(parts[1]),[]byte(s.config.DevAccessToken))!=1 {
 				err=domain.ErrForbidden
