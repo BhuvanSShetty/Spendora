@@ -38,7 +38,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-expense_tracker}:${POSTGRES_PASSWORD:-local-only-change-me}@db:5432/${POSTGRES_DB:-expense_tracker}?sslmode=disable
       DEV_ACCESS_TOKEN: ${DEV_ACCESS_TOKEN:-local-development-token-change-before-sharing}
       CAPTURE_ENCRYPTION_KEY: ${CAPTURE_ENCRYPTION_KEY:-AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=}
-      CORS_ORIGINS: http://localhost:3000
+      CORS_ORIGINS: "http://localhost:${FRONTEND_PORT:-3000},http://127.0.0.1:${FRONTEND_PORT:-3000}"
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
     depends_on:
