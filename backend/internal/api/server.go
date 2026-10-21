@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 	"expensetracker/internal/config"
@@ -29,6 +28,8 @@ import (
 	budgetsservice "expensetracker/internal/services/budget"
 	dashboardcontroller "expensetracker/internal/controllers/dashboard"
 	dashboardservice "expensetracker/internal/services/dashboard"
+	loanscontroller "expensetracker/internal/controllers/loan"
+	loansservice "expensetracker/internal/services/loan"
 )
 
 type Server struct {
@@ -60,6 +61,7 @@ func New(c config.Config, db *store.Store, cipher *secure.Cipher, logger *slog.L
 		Transactions: transactionscontroller.New(transactions, responses),
 		Budgets: budgetscontroller.New(budgets, responses),
 		Dashboard: dashboardcontroller.New(dashboard, responses),
+		Loans: loanscontroller.New(loansservice.New(db), responses),
 	})
 	return &Server{
 		config: c, store: db, usersService: users, router: router,
@@ -79,6 +81,13 @@ func (s *Server) Handler() http.Handler {
 		if err:=s.store.Pool.Ping(ctx); err!=nil { writeError(w,503,"not_ready","Database unavailable."); return }
 		writeJSON(w,200,map[string]string{"status":"ready"})
 	})
+	root.HandleFunc("GET /v1/auth/status", s.signInStatus)
+	if s.config.Environment == "local" {
+		root.HandleFunc("GET /v1/auth/session", s.restoreLocalSession)
+		root.HandleFunc("POST /v1/auth/sign-in", s.localSignIn)
+		root.HandleFunc("POST /v1/auth/register", s.localRegister)
+		root.HandleFunc("POST /v1/auth/sign-out", s.localSignOut)
+	}
 	root.Handle("/v1/",s.authenticate(s.router))
 	return s.middleware(root)
 }
@@ -113,6 +122,10 @@ type Limiter struct { mu sync.Mutex; entries map[string]rateEntry; cleaned int64
 // This per-process limiter is appropriate for the initial single-instance API.
 // Replace with a shared limiter before scaling to multiple replicas.
 func (l *Limiter) Allow(key string,now time.Time) bool {
+	return l.allow(key, now, 120)
+}
+
+func (l *Limiter) allow(key string, now time.Time, limit int) bool {
 	l.mu.Lock(); defer l.mu.Unlock()
 	window:=now.Unix()/60
 	if l.cleaned!=window {
@@ -121,6 +134,6 @@ func (l *Limiter) Allow(key string,now time.Time) bool {
 	}
 	e:=l.entries[key]
 	if e.window!=window { e=rateEntry{window:window} }
-	if e.count>=120 { return false }
+	if e.count>=limit { return false }
 	e.count++; l.entries[key]=e; return true
 }

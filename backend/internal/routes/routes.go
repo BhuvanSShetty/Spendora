@@ -20,6 +20,8 @@ import (
 	budgetsroutes "expensetracker/internal/routes/budget"
 	dashboardcontroller "expensetracker/internal/controllers/dashboard"
 	dashboardroutes "expensetracker/internal/routes/dashboard"
+	loanscontroller "expensetracker/internal/controllers/loan"
+	loansroutes "expensetracker/internal/routes/loan"
 )
 
 type Controllers struct {
@@ -31,6 +33,7 @@ type Controllers struct {
 	Transactions *transactionscontroller.Controller
 	Budgets *budgetscontroller.Controller
 	Dashboard *dashboardcontroller.Controller
+	Loans *loanscontroller.Controller
 }
 
 func New(handlers Controllers) http.Handler {
@@ -43,5 +46,6 @@ func New(handlers Controllers) http.Handler {
 	transactionsroutes.Register(router, handlers.Transactions)
 	budgetsroutes.Register(router, handlers.Budgets)
 	dashboardroutes.Register(router, handlers.Dashboard)
+	loansroutes.Register(router, handlers.Loans)
 	return router
 }

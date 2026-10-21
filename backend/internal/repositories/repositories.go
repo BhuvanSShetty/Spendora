@@ -15,6 +15,7 @@ import (
 	dashboardrepo "expensetracker/internal/repositories/dashboard"
 	subscriptionsrepo "expensetracker/internal/repositories/subscription"
 	jobsrepo "expensetracker/internal/repositories/job"
+	loansrepo "expensetracker/internal/repositories/loan"
 )
 
 type UserRepository = usersrepo.Repository
@@ -27,6 +28,7 @@ type BudgetRepository = budgetsrepo.Repository
 type DashboardRepository = dashboardrepo.Repository
 type SubscriptionRepository = subscriptionsrepo.Repository
 type JobRepository = jobsrepo.Repository
+type LoanRepository = loansrepo.Repository
 
 type Store struct {
 	Pool *pgxpool.Pool
@@ -40,6 +42,7 @@ type Store struct {
 	*DashboardRepository
 	*SubscriptionRepository
 	*JobRepository
+	*LoanRepository
 }
 
 func New(pool *pgxpool.Pool) *Store {
@@ -55,6 +58,7 @@ func New(pool *pgxpool.Pool) *Store {
 		DashboardRepository: &dashboardrepo.Repository{Pool: pool},
 		SubscriptionRepository: &subscriptionsrepo.Repository{Pool: pool},
 		JobRepository: &jobsrepo.Repository{Pool: pool},
+		LoanRepository: &loansrepo.Repository{Pool: pool},
 	}
 }
 
