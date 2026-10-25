@@ -11,7 +11,10 @@ import (
 type CategoryRepository interface {
 	Categories(context.Context, string) ([]domain.Category, error)
 	CreateCategory(context.Context, string, domain.Category) (domain.Category, error)
+	SetCategoryColor(context.Context, string, string, string) (domain.Category, error)
 }
+
+var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 type CategoryService struct { repository CategoryRepository }
 
@@ -28,8 +31,15 @@ func (s *CategoryService) Create(ctx context.Context, userID string, input domai
 	if input.Color == "" { input.Color = "#0F766E" }
 	if len(input.Name) < 1 || len(input.Name) > 80 ||
 		(input.Kind != "expense" && input.Kind != "income") ||
-		!regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString(input.Color) {
+		!colorPattern.MatchString(input.Color) {
 		return domain.Category{}, domain.ErrInvalid
 	}
 	return s.repository.CreateCategory(ctx, userID, input)
+}
+
+func (s *CategoryService) SetColor(ctx context.Context, userID, id, color string) (domain.Category, error) {
+	if !colorPattern.MatchString(color) {
+		return domain.Category{}, domain.ErrInvalid
+	}
+	return s.repository.SetCategoryColor(ctx, userID, id, color)
 }

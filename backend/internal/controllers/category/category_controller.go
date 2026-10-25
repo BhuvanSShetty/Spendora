@@ -57,3 +57,26 @@ func (h *Controller) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusCreated, c)
 }
+
+func (h *Controller) SetColor(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.PathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input struct {
+		Color string `json:"color"`
+	}
+	if !httpx.Decode(w, r, &input) {
+		return
+	}
+	if !colorPattern.MatchString(input.Color) {
+		httpx.Error(w, http.StatusUnprocessableEntity, "invalid_category_color", "Supply a #RRGGBB color.")
+		return
+	}
+	c, err := h.service.SetColor(r.Context(), httpx.Actor(r).UserID, id, input.Color)
+	if err != nil {
+		h.responses.Fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, c)
+}
