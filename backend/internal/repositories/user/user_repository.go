@@ -23,3 +23,10 @@ func (s *Repository) User(ctx context.Context, id string) (domain.User, error) {
 	err := s.Pool.QueryRow(ctx, `SELECT id::text,display_name,timezone FROM users WHERE id=$1`, id).Scan(&u.ID, &u.DisplayName, &u.Timezone)
 	return u, shared.Translate(err)
 }
+
+func (s *Repository) SetDisplayName(ctx context.Context, userID, name string) (domain.User, error) {
+	var u domain.User
+	err := s.Pool.QueryRow(ctx, `UPDATE users SET display_name=$2 WHERE id=$1
+		RETURNING id::text,display_name,timezone`, userID, name).Scan(&u.ID, &u.DisplayName, &u.Timezone)
+	return u, shared.Translate(err)
+}

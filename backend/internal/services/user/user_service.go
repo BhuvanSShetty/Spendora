@@ -2,12 +2,16 @@ package user
 
 import (
 	"context"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"expensetracker/internal/domain"
 )
 
 type UserRepository interface {
 	User(context.Context, string) (domain.User, error)
+	SetDisplayName(context.Context, string, string) (domain.User, error)
 	Identity(context.Context, string, string) (domain.User, error)
 	CanCapture(context.Context, string) (bool, error)
 }
@@ -28,4 +32,13 @@ func (s *UserService) Profile(ctx context.Context, userID string) (domain.User, 
 	if err != nil { return u, false, err }
 	allowed, err := s.repository.CanCapture(ctx, userID)
 	return u, allowed, err
+}
+
+func (s *UserService) SetDisplayName(ctx context.Context, userID, name string) (domain.User, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > 80 ||
+		strings.ContainsFunc(name, func(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' }) {
+		return domain.User{}, domain.ErrInvalid
+	}
+	return s.repository.SetDisplayName(ctx, userID, name)
 }
