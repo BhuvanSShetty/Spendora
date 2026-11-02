@@ -1,0 +1,24 @@
+name: expense-tracker-tests
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: expense_tracker_test
+      POSTGRES_USER: expense_tracker_test
+      POSTGRES_PASSWORD: test-only
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  tests:
+    build:
+      context: .
+      target: integration-test
+    environment:
+      TEST_DATABASE_URL: postgres://expense_tracker_test:test-only@db:5432/expense_tracker_test?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
