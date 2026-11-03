@@ -1,0 +1,65 @@
+name: expense-tracker-production
+x-app: &app
+  image: ${API_IMAGE:?Set API_IMAGE to your built release image}
+  environment: &environment
+    APP_ENV: production
+    LISTEN_ADDR: :8080
+    DATABASE_URL_FILE: /run/secrets/database_url
+    CAPTURE_ENCRYPTION_KEY_FILE: /run/secrets/capture_key
+    JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
+    JWT_ISSUER: ${JWT_ISSUER:?Set JWT_ISSUER}
+    JWT_AUDIENCE: ${JWT_AUDIENCE:?Set JWT_AUDIENCE}
+    CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS}
+  secrets:
+    - database_url
+    - capture_key
+    - jwt_public_key
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+  init: true
+services:
+  migrate:
+    <<: *app
+    entrypoint: ["/app/migrate"]
+    environment:
+      APP_ENV: production
+      DATABASE_URL_FILE: /run/secrets/migration_database_url
+    secrets: [migration_database_url]
+    healthcheck:
+      disable: true
+    restart: "no"
+  api:
+    <<: *app
+    ports:
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-8080}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    stop_grace_period: 20s
+    mem_limit: 256m
+    cpus: 1.0
+  worker:
+    <<: *app
+    profiles: [workers]
+    entrypoint: ["/app/worker"]
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    stop_grace_period: 40s
+    mem_limit: 256m
+    cpus: 1.0
+secrets:
+  database_url:
+    file: ${DATABASE_URL_SECRET_FILE:?Set DATABASE_URL_SECRET_FILE}
+  migration_database_url:
+    file: ${MIGRATION_DATABASE_URL_SECRET_FILE:?Set MIGRATION_DATABASE_URL_SECRET_FILE}
+  capture_key:
+    file: ${CAPTURE_KEY_SECRET_FILE:?Set CAPTURE_KEY_SECRET_FILE}
+  jwt_public_key:
+    file: ${JWT_PUBLIC_KEY_SECRET_FILE:?Set JWT_PUBLIC_KEY_SECRET_FILE}
