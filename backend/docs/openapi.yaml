@@ -1,0 +1,408 @@
+openapi: 3.0.3
+info:
+  title: Expense Tracker API
+  version: 0.1.0
+  description: >-
+    Initial source-only backend contract. Bearer authentication only. Capture keys
+    have restricted scope. No signup, payments, imports, device sync, or reminder
+    endpoints are implemented yet. Money is represented as integer strings in paise.
+servers:
+  - url: http://localhost:8080
+security:
+  - UserAccessToken: []
+paths:
+  /health/live:
+    get:
+      operationId: liveness
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+  /health/ready:
+    get:
+      operationId: readiness
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+        '503': { $ref: '#/components/responses/Error' }
+  /v1/me:
+    get:
+      operationId: getProfile
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/categories:
+    get:
+      operationId: listCategories
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, kind]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                kind: { type: string, enum: [expense, income] }
+                color: { type: string, pattern: '^#[0-9a-fA-F]{6}$', default: '#0F766E' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/accounts:
+    get:
+      operationId: listAccounts
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, kind]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                kind: { type: string, enum: [bank, credit_card, cash, unknown] }
+                masked_reference: { type: string, maxLength: 32 }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capture-credentials:
+    get:
+      operationId: listCaptureCredentials
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createCaptureCredential
+      description: Requires an active capture entitlement. Returns the secret token once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                expires_in_days: { type: integer, minimum: 1, maximum: 365, default: 365 }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capture-credentials/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ID' }
+    delete:
+      operationId: revokeCaptureCredential
+      responses:
+        '204': { description: Credential revoked }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/capture-tests:
+    post:
+      operationId: testCaptureConnection
+      security:
+        - UserAccessToken: []
+        - CaptureKey: []
+      description: No body required; checks authentication and active capture access.
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/captures:
+    get:
+      operationId: listCaptureSummaries
+      description: Most recent 100 summaries. Capture keys cannot read these records.
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: submitCapture
+      security:
+        - UserAccessToken: []
+        - CaptureKey: []
+      description: >-
+        Parses synchronously and returns only after commit. Idempotency-Key must
+        equal client_event_id; preserve both payload and key across retries.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CaptureInput' }
+      responses:
+        '201':
+          description: Persisted capture; may be linked, needs_input, or ignored
+          headers:
+            Idempotent-Replay:
+              schema: { type: string, enum: ['true'] }
+              description: Present when returning a previous receipt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capture' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/captures/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ID' }
+    get:
+      operationId: getCaptureSummary
+      responses:
+        '200':
+          description: Capture summary without source-message plaintext
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Capture' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/transactions:
+    get:
+      operationId: listTransactions
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: category_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: review_status
+          in: query
+          schema: { type: string, enum: [needs_review, confirmed, excluded] }
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: Cursor page; keep filters unchanged across pages
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Transaction' }
+                  next_cursor: { type: string }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createManualTransaction
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Transaction' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/transactions/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ID' }
+    get:
+      operationId: getTransaction
+      responses:
+        '200': { $ref: '#/components/responses/Transaction' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: replaceTransaction
+      description: Full replacement of editable fields, protected by the current version.
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionInput' }
+      responses:
+        '200': { $ref: '#/components/responses/Transaction' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteTransaction
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      responses:
+        '204': { description: Transaction soft-deleted }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/budgets:
+    get:
+      operationId: listBudgets
+      parameters:
+        - { $ref: '#/components/parameters/MonthQuery' }
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/budgets/{month}/{category_id}:
+    parameters:
+      - name: month
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+      - name: category_id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      operationId: putBudget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [limit_minor, expected_version]
+              properties:
+                limit_minor: { $ref: '#/components/schemas/Money' }
+                expected_version:
+                  type: integer
+                  format: int64
+                  minimum: 0
+                  description: 0 creates only; positive values update the matching version
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+        default: { $ref: '#/components/responses/Error' }
+  /v1/dashboard:
+    get:
+      operationId: getDashboard
+      parameters:
+        - { $ref: '#/components/parameters/MonthQuery' }
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    UserAccessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Production RS256 API access token; explicit local mode uses a development token
+    CaptureKey:
+      type: http
+      scheme: bearer
+      description: et_capture_ credential; capture submission and tests only
+  parameters:
+    ID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+      example: '"1"'
+    MonthQuery:
+      name: month
+      in: query
+      required: true
+      schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' }
+  schemas:
+    Money:
+      type: string
+      pattern: '^[0-9]+$'
+      example: '45000'
+      description: Integer paise string; per-record limit 1000000000000; transactions must be positive
+    TransactionInput:
+      type: object
+      additionalProperties: false
+      required: [amount_minor, currency, kind, transaction_date, review_status]
+      properties:
+        account_id: { type: string, format: uuid, nullable: true }
+        category_id: { type: string, format: uuid, nullable: true }
+        amount_minor: { $ref: '#/components/schemas/Money' }
+        currency: { type: string, enum: [INR] }
+        kind: { type: string, enum: [expense, income, transfer, refund] }
+        transaction_date: { type: string, format: date }
+        merchant: { type: string, maxLength: 200 }
+        remarks: { type: string, maxLength: 2000 }
+        review_status: { type: string, enum: [needs_review, confirmed, excluded] }
+    Transaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid, nullable: true }
+        category_id: { type: string, format: uuid, nullable: true }
+        amount_minor: { $ref: '#/components/schemas/Money' }
+        currency: { type: string, enum: [INR] }
+        kind: { type: string, enum: [expense, income, transfer, refund] }
+        transaction_date: { type: string, format: date }
+        merchant: { type: string }
+        remarks: { type: string }
+        review_status: { type: string, enum: [needs_review, confirmed, excluded] }
+        posting_status: { type: string, enum: [pending, posted, reversed] }
+        version: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+    CaptureInput:
+      type: object
+      additionalProperties: false
+      required: [client_event_id, sender, message, message_received_at]
+      properties:
+        client_event_id: { type: string, format: uuid }
+        sender: { type: string, minLength: 1, maxLength: 100 }
+        message: { type: string, minLength: 1, maxLength: 8192 }
+        message_received_at: { type: string, format: date-time }
+    Capture:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        client_event_id: { type: string, format: uuid }
+        status: { type: string, enum: [linked, needs_input, ignored] }
+        reason: { type: string }
+        transaction_id: { type: string, format: uuid, nullable: true }
+        received_at: { type: string, format: date-time }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+  responses:
+    OK:
+      description: Successful JSON result; see api.md for endpoint fields
+      content:
+        application/json:
+          schema: { type: object }
+    Created:
+      description: Created resource
+      content:
+        application/json:
+          schema: { type: object }
+    Transaction:
+      description: Transaction record
+      headers:
+        ETag:
+          schema: { type: string }
+          example: '"1"'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Transaction' }
+    Error:
+      description: Authentication, scope, validation, version, rate-limit, or server error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
