@@ -1,5 +1,4 @@
 export type Page = 'overview' | 'transactions' | 'analytics' | 'budgets' | 'loans' | 'review' | 'connections' | 'settings';
-export type Mode = 'demo' | 'live';
 export type TransactionKind = 'expense' | 'income' | 'refund' | 'transfer';
 export type ReviewStatus = 'needs_review' | 'confirmed' | 'excluded';
 
@@ -52,6 +51,17 @@ export interface Loan {
   note: string;
 }
 
+export type LoanDraft = Omit<Loan, 'id' | 'repaidMinor'>;
+
+export interface LoanRepayment {
+  id: string;
+  amountMinor: number;
+  date: string;
+  note: string;
+}
+
+export type LoanRepaymentDraft = Omit<LoanRepayment, 'id'>;
+
 export interface Credential {
   id: string;
   name: string;
@@ -73,7 +83,6 @@ export interface WorkspaceData {
   categories: Category[];
   accounts: Account[];
   budgets: Budget[];
-  loans: Loan[];
   credentials: Credential[];
   captures: CaptureSummary[];
   profile: { name: string; timezone: string; captureEnabled: boolean };

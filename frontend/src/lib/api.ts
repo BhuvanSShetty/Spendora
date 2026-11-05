@@ -1,6 +1,23 @@
-import type { Account, Budget, Category, Credential, Transaction, TransactionDraft, WorkspaceData } from '../types';
+import type { Account, Budget, Category, Credential, Loan, LoanDraft, LoanRepayment, LoanRepaymentDraft, Transaction, TransactionDraft, WorkspaceData } from '../types';
 
 type RecordJSON = Record<string, unknown>;
+
+const mobileSessionKey = 'spendora.mobile.access';
+
+export function readMobileAccessToken(): string {
+  try {
+    return window.matchMedia('(pointer: coarse) and (max-width: 900px)').matches
+      ? sessionStorage.getItem(mobileSessionKey) || '' : '';
+  } catch { return ''; }
+}
+
+export function saveMobileAccessToken(token: string): void {
+  try {
+    if (!token) sessionStorage.removeItem(mobileSessionKey);
+    else if (window.matchMedia('(pointer: coarse) and (max-width: 900px)').matches) sessionStorage.setItem(mobileSessionKey, token);
+  } catch { /* The refresh cookie remains available. */ }
+}
+
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); this.name = 'ApiError'; }
@@ -26,6 +43,27 @@ function budget(record: RecordJSON): Budget {
   return { categoryId: String(record.category_id), month: String(record.month), limitMinor: minor(record.limit_minor), version: Number(record.version) };
 }
 
+function loan(record: RecordJSON): Loan {
+  return {
+    id: String(record.id),
+    name: String(record.name),
+    direction: record.direction as Loan['direction'],
+    amountMinor: minor(record.amount_minor),
+    repaidMinor: minor(record.repaid_minor),
+    date: String(record.loan_date),
+    note: String(record.note ?? ''),
+  };
+}
+
+function loanRepayment(record: RecordJSON): LoanRepayment {
+  return {
+    id: String(record.id),
+    amountMinor: minor(record.amount_minor),
+    date: String(record.payment_date),
+    note: String(record.note ?? ''),
+  };
+}
+
 function credential(record: RecordJSON): Credential {
   return { id: String(record.id), name: String(record.name), prefix: String(record.prefix), expiresAt: String(record.expires_at), lastUsedAt: record.last_used_at as string | null, revokedAt: record.revoked_at as string | null };
 }
@@ -37,6 +75,7 @@ function draftBody(input: TransactionDraft) {
 export class ApiClient {
   private pendingKeys = new Map<string, string>();
   private base: string;
+  private refreshing: Promise<string> | null = null;
 
   constructor(private token: string, base = import.meta.env.VITE_API_BASE_URL || '/api') {
     this.base = base.replace(/\/$/, '');
@@ -46,14 +85,24 @@ export class ApiClient {
     }
   }
 
-  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  private async request<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch(`${this.base}${path}`, {
-        ...init, signal: controller.signal, credentials: 'omit',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}`, ...init.headers },
+        ...init, signal: controller.signal, credentials: init.credentials ?? 'omit',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+          ...init.headers,
+        },
       });
+      if (response.status === 401 && this.token && !retried && !path.startsWith('/v1/auth/')) {
+        this.refreshing ??= new ApiClient('').restoreSession().finally(() => { this.refreshing = null; });
+        this.token = await this.refreshing;
+        saveMobileAccessToken(this.token);
+        return await this.request<T>(path, init, true);
+      }
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
         const message = response.status === 409 ? 'This record changed, or a previous request is still being resolved. Refresh before trying again.' : payload?.error?.message || `The request failed (${response.status}).`;
@@ -65,6 +114,42 @@ export class ApiClient {
       if (error instanceof ApiError) throw error;
       throw new Error('Could not reach your workspace. Check the connection and refresh before retrying a save.');
     } finally { window.clearTimeout(timeout); }
+  }
+
+  signInStatus() {
+    return this.request<{ local: boolean }>('/v1/auth/status');
+  }
+
+  async restoreSession(): Promise<string> {
+    const response = await this.request<{ access_token: string }>('/v1/auth/session', {
+      credentials: 'same-origin',
+    });
+    return response.access_token;
+  }
+
+  async signIn(email: string, password: string) {
+    const response = await this.request<{ access_token: string }>('/v1/auth/sign-in', {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: JSON.stringify({ email, password }),
+    });
+    return response.access_token;
+  }
+
+  async register(email: string, password: string) {
+    const response = await this.request<{ access_token: string }>('/v1/auth/register', {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: JSON.stringify({ email, password }),
+    });
+    return response.access_token;
+  }
+
+  async signOut() {
+    if (this.token && this.base.startsWith('/')) {
+      await this.request<void>('/v1/auth/sign-out', { method: 'POST', credentials: 'same-origin' });
+    }
+    saveMobileAccessToken('');
   }
 
   async load(month: string): Promise<WorkspaceData> {
@@ -86,7 +171,15 @@ export class ApiClient {
       if (pages >= 200 && cursor) throw new Error('This workspace is too large to load in one view. Date-limited loading is required before displaying totals.');
     } while (cursor);
     const accounts: Account[] = accountData.items.map((item) => ({ id: String(item.id), name: String(item.name), kind: item.kind as Account['kind'], maskedReference: String(item.masked_reference ?? '') }));
-    return { transactions, categories: categoryData.items, accounts, budgets, loans: [], credentials, captures: captureData.items.map((item) => ({ id: String(item.id), status: item.status as 'linked' | 'needs_input' | 'ignored', reason: String(item.reason ?? ''), receivedAt: String(item.received_at) })), profile: { name: profile.user.display_name || 'Your workspace', timezone: profile.user.timezone, captureEnabled: profile.capabilities.automatic_capture } };
+    return { transactions, categories: categoryData.items, accounts, budgets, credentials, captures: captureData.items.map((item) => ({ id: String(item.id), status: item.status as 'linked' | 'needs_input' | 'ignored', reason: String(item.reason ?? ''), receivedAt: String(item.received_at) })), profile: { name: profile.user.display_name, timezone: profile.user.timezone, captureEnabled: profile.capabilities.automatic_capture } };
+  }
+
+  async setDisplayName(name: string): Promise<string> {
+    const profile = await this.request<{ display_name: string }>('/v1/me/display-name', {
+      method: 'PUT',
+      body: JSON.stringify({ display_name: name }),
+    });
+    return profile.display_name;
   }
 
   async budgets(month: string): Promise<Budget[]> {
@@ -97,12 +190,36 @@ export class ApiClient {
   async saveTransaction(input: TransactionDraft, existing?: Transaction): Promise<Transaction> {
     const body = JSON.stringify(draftBody(input));
     if (existing) return transaction(await this.request<RecordJSON>(`/v1/transactions/${existing.id}`, { method: 'PUT', body, headers: { 'If-Match': `"${existing.version}"` } }));
-    const signature = `transaction:${body}`;
+    return transaction(await this.postIdempotent<RecordJSON>('/v1/transactions', body));
+  }
+
+  private async postIdempotent<T>(path: string, body: string): Promise<T> {
+    const signature = `${path}:${body}`;
     const key = this.pendingKeys.get(signature) ?? crypto.randomUUID();
     this.pendingKeys.set(signature, key);
-    const result = await this.request<RecordJSON>('/v1/transactions', { method: 'POST', body, headers: { 'Idempotency-Key': key } });
+    const result = await this.request<T>(path, { method: 'POST', body, headers: { 'Idempotency-Key': key } });
     this.pendingKeys.delete(signature);
-    return transaction(result);
+    return result;
+  }
+
+  async listLoans(): Promise<Loan[]> {
+    const data = await this.request<{ items: RecordJSON[] }>('/v1/loans');
+    return data.items.map(loan);
+  }
+
+  async createLoan(input: LoanDraft): Promise<Loan> {
+    const body = JSON.stringify({ name: input.name, direction: input.direction, amount_minor: String(input.amountMinor), loan_date: input.date, note: input.note });
+    return loan(await this.postIdempotent<RecordJSON>('/v1/loans', body));
+  }
+
+  async listLoanRepayments(id: string): Promise<LoanRepayment[]> {
+    const data = await this.request<{ items: RecordJSON[] }>(`/v1/loans/${id}/repayments`);
+    return data.items.map(loanRepayment);
+  }
+
+  async recordLoanRepayment(id: string, input: LoanRepaymentDraft): Promise<Loan> {
+    const body = JSON.stringify({ amount_minor: String(input.amountMinor), payment_date: input.date, note: input.note });
+    return loan(await this.postIdempotent<RecordJSON>(`/v1/loans/${id}/repayments`, body));
   }
 
   deleteTransaction(input: Transaction) { return this.request<void>(`/v1/transactions/${input.id}`, { method: 'DELETE', headers: { 'If-Match': `"${input.version}"` } }); }
@@ -115,6 +232,10 @@ export class ApiClient {
   createCategory(input: Omit<Category, 'id'>) {
     return this.request<Category>('/v1/categories', { method: 'POST', body: JSON.stringify({ name: input.name, kind: input.kind, color: input.color }) });
   }
+  setCategoryColor(id: string, color: string) {
+    return this.request<Category>(`/v1/categories/${id}/color`, { method: 'PUT', body: JSON.stringify({ color }) });
+  }
+
   async createAccount(input: Omit<Account, 'id'>): Promise<Account> {
     const item = await this.request<RecordJSON>('/v1/accounts', { method: 'POST', body: JSON.stringify({ name: input.name, kind: input.kind, masked_reference: input.maskedReference }) });
     return { id: String(item.id), name: String(item.name), kind: item.kind as Account['kind'], maskedReference: String(item.masked_reference ?? '') };
