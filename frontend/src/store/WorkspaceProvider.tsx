@@ -1,25 +1,26 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Account, Budget, Category, Credential, Loan, Mode, Toast, Transaction, TransactionDraft, WorkspaceData } from '../types';
-import { createDemoWorkspace } from '../data/demo';
-import { ApiClient } from '../lib/api';
+import type { Account, Budget, Category, Toast, Transaction, TransactionDraft, WorkspaceData } from '../types';
+import { localToday } from '../lib/dates';
+import { ApiClient, ApiError, readMobileAccessToken, saveMobileAccessToken } from '../lib/api';
+import type { Density } from '../lib/display';
 
-const STORAGE_KEY = 'spendora.demo.v1';
+const densityKey = 'spendora.density';
 
-function readDemo(): WorkspaceData {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const data = JSON.parse(saved) as WorkspaceData;
-      if (Array.isArray(data.transactions) && Array.isArray(data.categories) && Array.isArray(data.budgets) && Array.isArray(data.loans) && Array.isArray(data.accounts) && Array.isArray(data.credentials) && data.profile && data.transactions.every((item) => Number.isSafeInteger(item.amountMinor) && item.amountMinor > 0)) return { ...data, captures: data.captures ?? [] };
-    }
-  } catch { /* A fresh demo is safer than a partially corrupted dataset. */ }
-  return createDemoWorkspace();
-}
+const emptyWorkspace: WorkspaceData = {
+  transactions: [], categories: [], accounts: [], budgets: [], credentials: [], captures: [],
+  profile: { name: '', timezone: '', captureEnabled: false },
+};
 
 interface WorkspaceContextValue {
   data: WorkspaceData;
-  mode: Mode;
+  density: Density;
+  setDensity: (density: Density) => void;
+  loanApi: Pick<ApiClient, 'listLoans' | 'createLoan' | 'listLoanRepayments' | 'recordLoanRepayment'> | null;
+  signedIn: boolean;
+  restoringSession: boolean;
+  sessionError: string;
+  retrySession: () => void;
   month: string;
   setMonth: (month: string) => void;
   busy: boolean;
@@ -28,34 +29,39 @@ interface WorkspaceContextValue {
   notify: (title: string, detail?: string, tone?: Toast['tone']) => void;
   dismissToast: (id: string) => void;
   connect: (token: string) => Promise<void>;
-  disconnect: () => void;
+  disconnect: () => Promise<void>;
   refresh: () => Promise<void>;
+  setDisplayName: (name: string) => Promise<void>;
   saveTransaction: (draft: TransactionDraft, existing?: Transaction) => Promise<void>;
   deleteTransaction: (transaction: Transaction) => Promise<void>;
   confirmTransaction: (transaction: Transaction, categoryId: string, remarks: string) => Promise<void>;
   saveBudget: (categoryId: string, limitMinor: number) => Promise<void>;
   createCategory: (input: Omit<Category, 'id'>) => Promise<void>;
+  setCategoryColor: (id: string, color: string) => Promise<void>;
   createAccount: (input: Omit<Account, 'id'>) => Promise<void>;
-  saveLoan: (loan: Omit<Loan, 'id'>, existing?: Loan) => void;
-  settleLoan: (loan: Loan) => void;
   createCredential: (name: string) => Promise<string>;
   revokeCredential: (id: string) => Promise<void>;
-  resetDemo: () => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<WorkspaceData>(readDemo);
-  const [mode, setMode] = useState<Mode>('demo');
-  const [month, setSelectedMonth] = useState('2026-11');
+  const [data, setData] = useState<WorkspaceData>(emptyWorkspace);
+  const [density, setDensity] = useState<Density>(() => {
+    try { return localStorage.getItem(densityKey) === 'compact' ? 'compact' : 'comfortable'; }
+    catch { return 'comfortable'; }
+  });
+  const [signedIn, setSignedIn] = useState(false);
+  const [restoringSession, setRestoringSession] = useState(true);
+  const [sessionError, setSessionError] = useState('');
+  const [month, setSelectedMonth] = useState(() => localToday().slice(0, 7));
   const [busy, setBusy] = useState(false);
   const [connectedAt, setConnectedAt] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const client = useRef<ApiClient | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const storageWarning = useRef(false);
   const monthRequest = useRef(0);
+  const nameRevision = useRef(0);
 
   function notify(title: string, detail?: string, tone: Toast['tone'] = 'success') {
     const id = crypto.randomUUID();
@@ -64,15 +70,42 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.density = density;
+    try { localStorage.setItem(densityKey, density); }
+    catch { /* The selection still applies for this session. */ }
+  }, [density]);
   useEffect(() => {
-    try { document.documentElement.dataset.density = localStorage.getItem('spendora.density') === 'compact' ? 'compact' : 'comfortable'; }
-    catch { document.documentElement.dataset.density = 'comfortable'; }
-  }, []);
-  useEffect(() => {
-    if (mode !== 'demo') return;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
-    catch { if (!storageWarning.current) { storageWarning.current = true; notify('Browser storage is unavailable', 'Changes will remain in this tab only.', 'info'); } }
-  }, [data, mode]);
+    if (!restoringSession) return;
+    let active = true;
+
+    async function restore() {
+      try {
+        const token = readMobileAccessToken() || await new ApiClient('').restoreSession();
+        if (!active) return;
+        const api = new ApiClient(token);
+        const liveData = await api.load(month);
+        if (!active) return;
+        client.current = api;
+        setData(liveData);
+        setSignedIn(true);
+        setConnectedAt(new Date().toISOString());
+      } catch (error) {
+        if (active && !(error instanceof ApiError && error.status === 401)) {
+          setSessionError('Couldn’t restore your session. Check that Spendora is running and try again.');
+        }
+      } finally {
+        if (active) setRestoringSession(false);
+      }
+    }
+    void restore();
+    return () => { active = false; };
+  }, [month, restoringSession]);
+
+  function retrySession() {
+    setSessionError('');
+    setRestoringSession(true);
+  }
 
   function setMonth(next: string) {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(next)) return;
@@ -98,27 +131,58 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const api = new ApiClient(token.trim());
       const liveData = await api.load(month);
       client.current = api;
-      setData(liveData); setMode('live'); setConnectedAt(new Date().toISOString());
+      saveMobileAccessToken(token.trim());
+      setData(liveData); setSignedIn(true); setConnectedAt(new Date().toISOString());
       notify('Workspace connected', 'You’re now viewing your own records.');
     } finally { setBusy(false); }
   }
 
-  function disconnect() {
-    client.current = null; setMode('demo'); setData(readDemo()); setConnectedAt(null);
-    notify('Workspace disconnected', 'Your local demo is ready to explore.', 'info');
+  async function disconnect() {
+    try {
+      await client.current?.signOut();
+    } catch (error) {
+      notify('Could not sign out', (error as Error).message, 'error');
+      return;
+    }
+    client.current = null;
+    monthRequest.current++;
+    setSignedIn(false);
+    setData(emptyWorkspace);
+    setConnectedAt(null);
+    setBusy(false);
+    setToasts([]);
   }
 
   async function refresh() {
     const api = client.current;
-    if (!api) { notify('Everything is up to date', 'Demo changes are saved in this browser.'); return; }
+    if (!api) return;
     setBusy(true);
-    try { const next = await api.load(month); if (client.current === api) { setData(next); setConnectedAt(new Date().toISOString()); notify('Workspace refreshed'); } }
-    finally { setBusy(false); }
+    const revision = nameRevision.current;
+    try {
+      const next = await api.load(month);
+      if (client.current === api) {
+        const keepSavedName = revision !== nameRevision.current;
+        setData((current) => keepSavedName ? { ...next, profile: { ...next.profile, name: current.profile.name } } : next);
+        setConnectedAt(new Date().toISOString());
+        notify('Workspace refreshed');
+      }
+    } finally { setBusy(false); }
+  }
+
+  async function setDisplayName(name: string) {
+    const api = client.current;
+    if (!api) throw new Error('Sign in to your workspace first.');
+    const saved = await api.setDisplayName(name);
+    if (client.current !== api) return;
+    nameRevision.current++;
+    setData((current) => ({ ...current, profile: { ...current.profile, name: saved } }));
+    notify('Display name updated');
   }
 
   async function saveTransaction(draft: TransactionDraft, existing?: Transaction) {
     const api = client.current;
-    const saved: Transaction = api ? await api.saveTransaction(draft, existing) : { ...draft, id: existing?.id ?? crypto.randomUUID(), postingStatus: existing?.postingStatus ?? 'posted', version: (existing?.version ?? 0) + 1 };
+    if (!api) throw new Error('Sign in to your workspace first.');
+    const saved: Transaction = await api.saveTransaction(draft, existing);
     if (client.current !== api) return;
     setData((current) => ({ ...current, transactions: [saved, ...current.transactions.filter((item) => item.id !== saved.id)] }));
     notify(existing ? 'Transaction updated' : 'Expense added', 'Your charts and budgets have been updated.');
@@ -126,7 +190,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   async function deleteTransaction(transaction: Transaction) {
     const api = client.current;
-    if (api) await api.deleteTransaction(transaction);
+    if (!api) throw new Error('Sign in to your workspace first.');
+    await api.deleteTransaction(transaction);
     if (client.current !== api) return;
     setData((current) => ({ ...current, transactions: current.transactions.filter((item) => item.id !== transaction.id) }));
     notify('Transaction removed');
@@ -139,64 +204,62 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   async function saveBudget(categoryId: string, limitMinor: number) {
     const existing = data.budgets.find((item) => item.categoryId === categoryId && item.month === month);
     const api = client.current;
-    const saved: Budget = api ? await api.saveBudget(categoryId, month, limitMinor, existing?.version ?? 0) : { categoryId, month, limitMinor, version: (existing?.version ?? 0) + 1 };
+    if (!api) throw new Error('Sign in to your workspace first.');
+    const saved: Budget = await api.saveBudget(categoryId, month, limitMinor, existing?.version ?? 0);
     if (client.current !== api) return;
     setData((current) => ({ ...current, budgets: [...current.budgets.filter((item) => !(item.categoryId === categoryId && item.month === month)), saved] }));
     notify('Budget updated');
   }
 
-  function saveLoan(input: Omit<Loan, 'id'>, existing?: Loan) {
-    if (mode !== 'demo') { notify('Loan sync isn’t connected yet', 'This feature is available in the demo workspace.', 'info'); return; }
-    const loan = { ...input, id: existing?.id ?? crypto.randomUUID() };
-    setData((current) => ({ ...current, loans: [loan, ...current.loans.filter((item) => item.id !== loan.id)] }));
-    notify('Loan record saved');
-  }
-
   async function createCategory(input: Omit<Category, 'id'>) {
     const api = client.current;
-    const saved = api ? await api.createCategory(input) : { ...input, id: crypto.randomUUID() };
+    if (!api) throw new Error('Sign in to your workspace first.');
+    const saved = await api.createCategory(input);
     if (client.current !== api) return;
     setData((current) => ({ ...current, categories: [...current.categories, saved] }));
     notify('Category added');
   }
 
+  async function setCategoryColor(id: string, color: string) {
+    const api = client.current;
+    if (!api) throw new Error('Sign in to your workspace first.');
+    const saved = await api.setCategoryColor(id, color);
+    if (client.current !== api) return;
+    setData((current) => ({
+      ...current,
+      categories: current.categories.map((item) => item.id === id ? saved : item),
+    }));
+    notify('Category colour updated');
+  }
+
   async function createAccount(input: Omit<Account, 'id'>) {
     const api = client.current;
-    const saved = api ? await api.createAccount(input) : { ...input, id: crypto.randomUUID() };
+    if (!api) throw new Error('Sign in to your workspace first.');
+    const saved = await api.createAccount(input);
     if (client.current !== api) return;
     setData((current) => ({ ...current, accounts: [...current.accounts, saved] }));
     notify('Account added');
   }
 
-  function settleLoan(loan: Loan) { saveLoan({ ...loan, repaidMinor: loan.amountMinor }, loan); }
-
   async function createCredential(name: string) {
     const api = client.current;
-    if (api) {
-      const result = await api.createCredential(name);
-      if (client.current !== api) throw new Error('The workspace disconnected before this request finished.');
-      setData((current) => ({ ...current, credentials: [result.credential, ...current.credentials] }));
-      return result.token;
-    }
-    const item: Credential = { id: crypto.randomUUID(), name, prefix: 'demo_capture_', expiresAt: '2027-12-05T00:00:00Z', revokedAt: null, lastUsedAt: null };
-    setData((current) => ({ ...current, credentials: [item, ...current.credentials] }));
-    return 'demo_capture_sample_only_not_a_real_api_key';
+    if (!api) throw new Error('Sign in to your workspace first.');
+    const result = await api.createCredential(name);
+    if (client.current !== api) throw new Error('The workspace disconnected before this request finished.');
+    setData((current) => ({ ...current, credentials: [result.credential, ...current.credentials] }));
+    return result.token;
   }
 
   async function revokeCredential(id: string) {
     const api = client.current;
-    if (api) await api.revokeCredential(id);
+    if (!api) throw new Error('Sign in to your workspace first.');
+    await api.revokeCredential(id);
     if (client.current !== api) return;
     setData((current) => ({ ...current, credentials: current.credentials.map((item) => item.id === id ? { ...item, revokedAt: new Date().toISOString() } : item) }));
     notify('Connection key revoked');
   }
 
-  function resetDemo() {
-    if (mode !== 'demo') return;
-    setData(createDemoWorkspace()); setSelectedMonth('2026-11'); notify('Demo reset', 'The original sample records are restored.');
-  }
-
-  return <WorkspaceContext.Provider value={{ data, mode, month, setMonth, busy, connectedAt, toasts, notify, dismissToast: (id) => setToasts((items) => items.filter((item) => item.id !== id)), connect, disconnect, refresh, saveTransaction, deleteTransaction, confirmTransaction, saveBudget, createCategory, createAccount, saveLoan, settleLoan, createCredential, revokeCredential, resetDemo }}>{children}</WorkspaceContext.Provider>;
+  return <WorkspaceContext.Provider value={{ data, density, setDensity, loanApi: client.current, signedIn, restoringSession, sessionError, retrySession, month, setMonth, busy, connectedAt, toasts, notify, dismissToast: (id) => setToasts((items) => items.filter((item) => item.id !== id)), connect, disconnect, refresh, setDisplayName, saveTransaction, deleteTransaction, confirmTransaction, saveBudget, createCategory, setCategoryColor, createAccount, createCredential, revokeCredential }}>{children}</WorkspaceContext.Provider>;
 }
 
 export function useWorkspace() {
