@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import type { Category, Transaction } from '../types';
+import { breakdown, budgetRows, monthTransactions, totals, trend } from './analytics';
+import { formatMoney, parseMoney, sumMoney } from './money';
+import { relativeMonth, validDate } from './dates';
+import { buildTransactionsCSV } from './export';
+
+const food: Category = { id: 'food', name: 'Food', kind: 'expense', color: '#7462e8' };
+function expense(overrides: Partial<Transaction> = {}): Transaction {
+  return {
+    id: 'example', accountId: null, categoryId: 'food', amountMinor: 10000,
+    currency: 'INR', kind: 'expense', date: '2026-11-30', merchant: 'Example café',
+    remarks: '', reviewStatus: 'confirmed', postingStatus: 'posted', version: 1,
+    ...overrides,
+  };
+}
+
+describe('money at API and input boundaries', () => {
+  it('keeps fractional rupees in integer paise', () => {
+    expect(parseMoney('0.29')).toBe(29);
+    expect(parseMoney('1.2')).toBe(120);
+    expect(formatMoney(12345678n)).toBe('₹1,23,456.78');
+    expect(formatMoney(-1n)).toBe('−₹0.01');
+    for (const invalid of ['0', '-1', '1.001', 'NaN', '1e3', '10000000000.01']) {
+      expect(() => parseMoney(invalid)).toThrow();
+    }
+  });
+
+  it('sums beyond JavaScript’s safe integer range without losing paise', () => {
+    const amounts = Array.from({ length: 10000 }, () => 1_000_000_000_000);
+    expect(sumMoney(amounts, (value) => value)).toBe(10_000_000_000_000_000n);
+  });
+});
+
+describe('spending and budgets', () => {
+  it('subtracts refunds and ignores income, transfers, excluded, and unposted rows', () => {
+    const transactions = [
+      expense(), expense({ amountMinor: 1500, kind: 'refund' }),
+      expense({ kind: 'income' }), expense({ kind: 'transfer' }),
+      expense({ reviewStatus: 'excluded' }), expense({ postingStatus: 'pending' }),
+      expense({ postingStatus: 'reversed' }),
+      expense({ amountMinor: 2000, reviewStatus: 'needs_review', categoryId: null }),
+    ];
+    expect(totals(transactions)).toEqual({ expenses: 12000n, refunds: 1500n, net: 10500n, count: 2 });
+    const groups = breakdown(transactions, [food]);
+    expect(groups.find((item) => item.id === 'food')?.amountMinor).toBe(8500n);
+    expect(groups.find((item) => item.id === 'uncategorised')?.amountMinor).toBe(2000n);
+    expect(groups.reduce((sum, item) => sum + item.amountMinor, 0n)).toBe(totals(transactions).net);
+  });
+
+  it('uses only the selected calendar month and its versioned budget', () => {
+    const transactions = [expense(), expense({ date: '2026-12-01', amountMinor: 99999 }), expense({ amountMinor: 1000, kind: 'refund' })];
+    expect(monthTransactions(transactions, '2026-11')).toHaveLength(2);
+    const [row] = budgetRows(transactions, [food], [{ categoryId: 'food', month: '2026-11', limitMinor: 10000, version: 4 }], '2026-11');
+    expect(row.actualMinor).toBe(9000n);
+    expect(row.remainingMinor).toBe(1000n);
+    expect(row.ratio).toBe(90);
+    expect(row.status).toBe('Almost there');
+    expect(row.version).toBe(4);
+  });
+
+  it('distinguishes a zero budget from an unset budget', () => {
+    const [set] = budgetRows([], [food], [{ categoryId: 'food', month: '2026-11', limitMinor: 0, version: 1 }], '2026-11');
+    const [unset] = budgetRows([], [food], [], '2026-11');
+    expect(set.hasBudget).toBe(true);
+    expect(set.status).toBe('On track');
+    expect(unset.hasBudget).toBe(false);
+    expect(unset.status).toBe('No budget');
+  });
+
+  it('preserves the previous month’s final days when comparing unequal months', () => {
+    const points = trend([expense({ date: '2026-01-31', amountMinor: 2500 })], '2026-02', 'daily');
+    expect(points).toHaveLength(31);
+    expect(points[30]).toMatchObject({ current: null, previous: 25 });
+    expect(relativeMonth('2026-01', -1)).toBe('2025-12');
+    expect(validDate('2026-02-30')).toBe(false);
+    expect(validDate('2028-02-29')).toBe(true);
+  });
+});
+
+describe('workbook-compatible CSV export', () => {
+  it('quotes embedded delimiters and prevents remarks from becoming spreadsheet formulas', () => {
+    const csv = buildTransactionsCSV([expense({ merchant: 'Corner, "Café"', remarks: '=HYPERLINK("example")' })], [food]);
+    expect(csv).toContain('"Date","Year","Month","Category","Amount (INR)","Remarks"');
+    expect(csv).toContain('"Corner, ""Café"""');
+    expect(csv).toContain('"\'=HYPERLINK(""example"")"');
+    expect(csv).toContain('"2026-11-30","2026","November","Food","100.00"');
+  });
+});
