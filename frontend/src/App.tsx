@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Bell, CalendarDays, Download, Menu, Plus, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import { Bell, CalendarDays, Download, Menu, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import type { Page, Transaction } from './types';
 import { useWorkspace } from './store/WorkspaceProvider';
 import { MONTHS } from './lib/dates';
 import { monthTransactions } from './lib/analytics';
 import { exportTransactions } from './lib/export';
 import { PAGE_TITLES, Sidebar } from './components/layout/Sidebar';
-import { ConnectModal } from './components/layout/ConnectModal';
+import { LoginPage } from './components/layout/LoginPage';
 import { ExpenseModal } from './components/transactions/ExpenseModal';
 import { Modal, Toasts } from './components/ui/Shared';
 import { OverviewPage } from './pages/OverviewPage';
@@ -19,25 +20,87 @@ import { ReviewPage } from './pages/ReviewPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { SettingsPage } from './pages/SettingsPage';
 
-function currentPage(): Page {
-  const candidate = window.location.hash.replace(/^#\/?/, '');
-  return Object.hasOwn(PAGE_TITLES, candidate) ? candidate as Page : 'overview';
+function currentRoute() {
+  return window.location.hash.replace(/^#\/?/, '');
 }
 
+function isWorkspacePage(route: string): route is Page {
+  return Object.hasOwn(PAGE_TITLES, route);
+}
+
+type AuthRoute = 'login' | 'register';
+
 export default function App() {
-  const workspace = useWorkspace();
-  const { data, mode, month, setMonth, busy, refresh, notify } = workspace;
-  const [page, setPage] = useState<Page>(currentPage);
+  const { signedIn, restoringSession, sessionError, retrySession } = useWorkspace();
+  const [route, setRoute] = useState(currentRoute);
+  const navigationVersion = useRef(0);
+  const requestedPage = useRef<Page | null>(isWorkspacePage(route) ? route : null);
+
+  useEffect(() => {
+    const handleRoute = () => setRoute(currentRoute());
+    window.addEventListener('hashchange', handleRoute);
+    return () => window.removeEventListener('hashchange', handleRoute);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (restoringSession || sessionError) return;
+    const next = signedIn
+      ? isWorkspacePage(route) ? route : requestedPage.current ?? 'overview'
+      : route === 'register' ? 'register' : 'login';
+
+    if (signedIn) requestedPage.current = null;
+    if (window.location.hash !== `#/${next}`) {
+      window.history.replaceState(window.history.state, '', `#/${next}`);
+    }
+    if (next !== route) setRoute(next);
+  }, [route, signedIn, restoringSession, sessionError]);
+
+  function navigate(next: Page | AuthRoute, replace = false) {
+    if (next === route) return;
+    const version = ++navigationVersion.current;
+    const from = window.location.hash;
+
+    function updateRoute() {
+      if (version !== navigationVersion.current || window.location.hash !== from) return;
+      if (replace) window.history.replaceState(window.history.state, '', `#/${next}`);
+      else window.location.hash = `/${next}`;
+      setRoute(next);
+    }
+
+    if (replace || !document.startViewTransition || document.querySelector('dialog[open]') ||
+      !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      updateRoute();
+      return;
+    }
+
+    document.startViewTransition(() => flushSync(updateRoute));
+  }
+
+  if (restoringSession || sessionError) {
+    return <main className="session-status" aria-busy={restoringSession}>
+      {restoringSession ? <p role="status">Opening Spendora…</p> : <>
+        <p role="alert">{sessionError}</p>
+        <button type="button" className="button button-primary" onClick={retrySession}>Try again</button>
+      </>}
+    </main>;
+  }
+
+  return signedIn
+    ? <Workspace page={isWorkspacePage(route) ? route : 'overview'} onNavigate={navigate} />
+    : <LoginPage registering={route === 'register'} onRouteChange={navigate} />;
+}
+
+function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) => void }) {
+  const { data, month, setMonth, busy, refresh, notify } = useWorkspace();
   const [search, setSearch] = useState('');
   const [expense, setExpense] = useState<{ existing?: Transaction } | null>(null);
-  const [connecting, setConnecting] = useState(false);
   const [help, setHelp] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const searchRef = useRef<HTMLInputElement>(null);
   const pending = data.transactions.filter((item) => item.reviewStatus === 'needs_review').length;
-  const years = [...new Set(['2025', '2026', '2027', String(new Date().getFullYear()), ...data.transactions.map((item) => item.date.slice(0, 4))])].sort();
+  const years = [...new Set([month.slice(0, 4), String(new Date().getFullYear()), ...data.transactions.map((item) => item.date.slice(0, 4))])].sort();
 
-  useEffect(() => { const handler = () => setPage(currentPage()); window.addEventListener('hashchange', handler); return () => window.removeEventListener('hashchange', handler); }, []);
   useEffect(() => { document.title = `${PAGE_TITLES[page]} · Spendora`; window.scrollTo({ top: 0, behavior: 'auto' }); }, [page]);
   useEffect(() => {
     function handle(event: KeyboardEvent) {
@@ -50,20 +113,33 @@ export default function App() {
     window.addEventListener('keydown', handle); return () => window.removeEventListener('keydown', handle);
   }, []);
 
-  function navigate(next: Page) { setPage(next); window.location.hash = `/${next}`; setMobileNav(false); }
+  function navigate(next: Page) { onNavigate(next); setMobileNav(false); }
   function searchSubmit(event: FormEvent) { event.preventDefault(); navigate('transactions'); }
   function exportMonth() { const transactions = monthTransactions(data.transactions, month); exportTransactions(transactions, data.categories, month); notify('Your export is ready', `${transactions.length} transactions exported as CSV.`); }
   async function refreshWorkspace() { try { await refresh(); } catch (error) { notify('Could not refresh your workspace', (error as Error).message, 'error'); } }
 
-  const sidebarProps = { page, navigate, onConnect: () => { setMobileNav(false); setConnecting(true); }, onHelp: () => { setMobileNav(false); setHelp(true); } };
-  return <><a href="#main-content" className="skip-link" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a><aside className="desktop-sidebar"><Sidebar {...sidebarProps} /></aside><div className="workspace-shell"><header className="topbar"><div className="breadcrumb"><button className="icon-button mobile-menu-button" aria-label="Open navigation" onClick={() => setMobileNav(true)}><Menu size={21} /></button><span>Workspace</span><span className="breadcrumb-separator">/</span><strong>{PAGE_TITLES[page]}</strong></div><form className="global-search" onSubmit={searchSubmit}><Search size={17} /><input ref={searchRef} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search transactions…" aria-label="Search all transactions in the selected month" /><kbd>/</kbd></form><div className="topbar-actions"><span className={`connection-status ${mode}`}><i />{mode === 'demo' ? 'Demo workspace' : 'Live workspace'}</span><button className="icon-button notification-button" aria-label={`Open review inbox, ${pending} pending transactions`} onClick={() => navigate('review')}><Bell size={19} />{pending > 0 && <span />}</button><button className="topbar-avatar" onClick={() => navigate('settings')} aria-label="Open profile settings">{data.profile.name.slice(0, 1).toUpperCase()}</button></div></header><div className="workspace-toolbar"><div className="workspace-heading"><span className="workspace-mini-logo"><ShieldCheck size={16} /></span><span>Your personal money space</span></div><div className="toolbar-actions"><div className="period-control"><CalendarDays size={16} /><select aria-label="Selected month" value={month.slice(5, 7)} disabled={busy} onChange={(event) => setMonth(`${month.slice(0, 4)}-${event.target.value}`)}>{MONTHS.map((name, index) => <option key={name} value={String(index + 1).padStart(2, '0')}>{name}</option>)}</select><select aria-label="Selected year" value={month.slice(0, 4)} disabled={busy} onChange={(event) => setMonth(`${event.target.value}-${month.slice(5, 7)}`)}>{years.map((year) => <option key={year}>{year}</option>)}</select></div><button className="icon-button bordered refresh-button" onClick={refreshWorkspace} disabled={busy} aria-label="Refresh workspace"><RefreshCw size={17} className={busy ? 'spin' : ''} /></button><button className="button button-secondary toolbar-export" onClick={exportMonth}><Download size={16} /><span>Export</span></button><button className="button button-primary" onClick={() => setExpense({})}><Plus size={18} /><span>Add expense</span></button></div></div><main id="main-content" tabIndex={-1} aria-busy={busy}>
+  const sidebarProps = { page, navigate, onHelp: () => { setMobileNav(false); setHelp(true); } };
+  return <><a href="#main-content" className="skip-link" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a><aside id="desktop-navigation" className={sidebarOpen ? "desktop-sidebar" : "desktop-sidebar is-closed"} inert={!sidebarOpen}><Sidebar {...sidebarProps} /></aside>
+  <div className={sidebarOpen ? 'workspace-shell' : 'workspace-shell sidebar-closed'}>
+  <header className="topbar"><div className="breadcrumb">
+    <button
+      type="button"
+      className="icon-button desktop-menu-button"
+      aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
+      aria-expanded={sidebarOpen}
+      aria-controls="desktop-navigation"
+      onClick={() => setSidebarOpen((open) => !open)}
+    >
+      {sidebarOpen ? <PanelLeftClose size={21} /> : <PanelLeftOpen size={21} />}
+    </button>
+    <button type="button" className="icon-button mobile-menu-button" aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={mobileNav} onClick={() => setMobileNav(true)}><Menu size={21} /></button><span>Workspace</span><span className="breadcrumb-separator">/</span><strong>{PAGE_TITLES[page]}</strong></div><form className="global-search" onSubmit={searchSubmit}><Search size={17} /><input ref={searchRef} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search transactions…" aria-label="Search all transactions in the selected month" /><kbd>/</kbd></form><div className="topbar-actions"><span className="connection-status live"><i />Live workspace</span><button className="icon-button notification-button" aria-label={`Open review inbox, ${pending} pending transactions`} onClick={() => navigate('review')}><Bell size={19} />{pending > 0 && <span />}</button><button className="topbar-avatar" onClick={() => navigate('settings')} aria-label="Open profile settings">{Array.from(data.profile.name || 'Your workspace')[0].toUpperCase()}</button></div></header><div className="workspace-toolbar"><div className="workspace-heading"><span className="workspace-mini-logo"><ShieldCheck size={16} /></span><span>Your personal money space</span></div><div className="toolbar-actions"><div className="period-control"><CalendarDays size={16} /><select aria-label="Selected month" value={month.slice(5, 7)} disabled={busy} onChange={(event) => setMonth(`${month.slice(0, 4)}-${event.target.value}`)}>{MONTHS.map((name, index) => <option key={name} value={String(index + 1).padStart(2, '0')}>{name}</option>)}</select><select aria-label="Selected year" value={month.slice(0, 4)} disabled={busy} onChange={(event) => setMonth(`${event.target.value}-${month.slice(5, 7)}`)}>{years.map((year) => <option key={year}>{year}</option>)}</select></div><button className="icon-button bordered refresh-button" onClick={refreshWorkspace} disabled={busy} aria-label="Refresh workspace"><RefreshCw size={17} className={busy ? 'spin' : ''} /></button><button className="button button-secondary toolbar-export" onClick={exportMonth}><Download size={16} /><span>Export</span></button><button className="button button-primary" onClick={() => setExpense({})}><Plus size={18} /><span>Add expense</span></button></div></div><main id="main-content" tabIndex={-1} aria-busy={busy}>
     {page === 'overview' && <OverviewPage navigate={navigate} onEdit={(existing) => setExpense({ existing })} />}
     {page === 'transactions' && <TransactionsPage onEdit={(existing) => setExpense({ existing })} search={search} setSearch={setSearch} />}
     {page === 'analytics' && <AnalyticsPage />}
     {page === 'budgets' && <BudgetsPage />}
     {page === 'loans' && <LoansPage />}
     {page === 'review' && <ReviewPage />}
-    {page === 'connections' && <ConnectionsPage onConnect={() => setConnecting(true)} />}
-    {page === 'settings' && <SettingsPage onConnect={() => setConnecting(true)} />}
-  </main><footer className="app-footer"><span>spendora<span className="brand-dot">.</span><span>A little more clarity.</span></span><span>{mode === 'demo' ? 'Fictional sample data · Saved in this browser' : 'Your connected workspace'}<i />All amounts in INR</span></footer></div><Toasts />{expense && <ExpenseModal existing={expense.existing} onClose={() => setExpense(null)} />}{connecting && <ConnectModal onClose={() => setConnecting(false)} />}{mobileNav && <Modal title="Your workspace" onClose={() => setMobileNav(false)} className="navigation-drawer"><Sidebar {...sidebarProps} /></Modal>}{help && <Modal title="A little help getting around" description="Spend less time organising and more time living." onClose={() => setHelp(false)}><div className="help-content"><h3>Capture, then add context</h3><p>New transaction messages can land in the review inbox. Confirm a category now, or choose Later to keep it for another visit.</p><h3>Your workbook, with room to grow</h3><p>Analytics contains spending trends, category breakdowns, and transaction frequency. Budgets includes the setup and actual-versus-budget views. Loans keeps the IOUs together.</p><div className="keyboard-row"><span>Add an expense</span><kbd>N</kbd></div><div className="keyboard-row"><span>Find a transaction</span><kbd>/</kbd></div><div className="keyboard-row"><span>Close a dialog</span><kbd>Esc</kbd></div><p className="form-note">Demo changes are saved only in this browser. Connect your workspace to work with the Go API. Login and reminder delivery need their respective services to be connected.</p></div></Modal>}</>;
+    {page === 'connections' && <ConnectionsPage />}
+    {page === 'settings' && <SettingsPage />}
+  </main><footer className="app-footer"><span>spendora<span className="brand-dot">.</span><span>A little more clarity.</span></span><span>Your connected workspace<i />All amounts in INR</span></footer></div><Toasts />{expense && <ExpenseModal existing={expense.existing} onClose={() => setExpense(null)} />}<Modal title="Your workspace" open={mobileNav} onClose={() => setMobileNav(false)} className="navigation-drawer"><Sidebar {...sidebarProps} /></Modal>{help && <Modal title="A little help getting around" description="Spend less time organising and more time living." onClose={() => setHelp(false)}><div className="help-content"><h3>Capture, then add context</h3><p>New transaction messages can land in the review inbox. Confirm a category now, or choose Later to keep it for another visit.</p><h3>Your workbook, with room to grow</h3><p>Analytics contains spending trends, category breakdowns, and transaction frequency. Budgets includes the setup and actual-versus-budget views. Loans keeps the IOUs together.</p><div className="keyboard-row"><span>Add an expense</span><kbd>N</kbd></div><div className="keyboard-row"><span>Find a transaction</span><kbd>/</kbd></div><div className="keyboard-row"><span>Close a dialog</span><kbd>Esc</kbd></div></div></Modal>}</>;
 }

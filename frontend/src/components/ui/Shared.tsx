@@ -23,10 +23,15 @@ export function EmptyState({ title, description, action, icon }: { title: string
   return <div className="empty-state"><span className="empty-icon">{icon || <Inbox size={28} />}</span><h3>{title}</h3><p>{description}</p>{action}</div>;
 }
 
-export function Modal({ title, description, children, onClose, className = '' }: { title: string; description?: string; children: ReactNode; onClose: () => void; className?: string }) {
+export function Modal({ title, description, children, onClose, className = '', open = true }: { title: string; description?: string; children: ReactNode; onClose: () => void; className?: string; open?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useRef(`dialog-${crypto.randomUUID()}`);
-  useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => dialog?.close(); }, []);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [open]);
   return <dialog ref={ref} className={`modal ${className}`} aria-labelledby={titleId.current} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}><div className="modal-inner"><div className="modal-heading"><div><h2 id={titleId.current}>{title}</h2>{description && <p>{description}</p>}</div><button type="button" className="icon-button" onClick={onClose} aria-label="Close dialog"><X size={20} /></button></div>{children}</div></dialog>;
 }
 
