@@ -1,43 +1,237 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { CheckCircle2, HandCoins, Landmark, Plus } from 'lucide-react';
-import type { Loan } from '../types';
+import type { Loan, LoanRepayment } from '../types';
 import { useWorkspace } from '../store/WorkspaceProvider';
-import { formatMoney, moneyInput, parseMoney, sumMoney } from '../lib/money';
+import { formatMoney, parseMoney, sumMoney } from '../lib/money';
 import { localToday, shortDate, validDate } from '../lib/dates';
 import { Badge, EmptyState, MetricCard, Modal, PageHeading } from '../components/ui/Shared';
 
-export function LoansPage() {
-  const { data, mode, saveLoan } = useWorkspace();
-  const [adding, setAdding] = useState(false);
-  const [repayment, setRepayment] = useState<Loan | null>(null);
-  const [filter, setFilter] = useState('all');
-  const lent = sumMoney(data.loans.filter((item) => item.direction === 'lent'), (item) => item.amountMinor - item.repaidMinor);
-  const borrowed = sumMoney(data.loans.filter((item) => item.direction === 'borrowed'), (item) => item.amountMinor - item.repaidMinor);
-  const visible = data.loans.filter((item) => filter === 'all' || (filter === 'cleared' ? item.repaidMinor === item.amountMinor : item.direction === filter));
-  return <div className="page-content"><PageHeading title="Keep the little IOUs clear" description="Money lent, money borrowed, and the peace of mind of settling up." action={<button className="button button-primary" disabled={mode !== 'demo'} onClick={() => setAdding(true)}><Plus size={17} />Add a loan</button>} />{mode === 'live' && <div className="info-banner">Loan tracking is available in the demo. Your connected backend does not support loan records yet, so no loan data is saved to your live account.</div>}<div className="metrics-grid budget-metrics"><MetricCard label="People owe you" value={formatMoney(lent)} detail="Outstanding money lent" icon={<HandCoins size={19} />} tone="green" /><MetricCard label="You owe" value={formatMoney(borrowed)} detail="Outstanding money borrowed" icon={<Landmark size={19} />} /><MetricCard label="Settled up" value={data.loans.filter((item) => item.amountMinor === item.repaidMinor).length} detail="Fully cleared loan records" icon={<CheckCircle2 size={19} />} tone="blue" /></div><section className="card"><div className="transaction-toolbar"><div className="page-tabs">{[{ id: 'all', label: 'All records' }, { id: 'lent', label: 'Lent' }, { id: 'borrowed', label: 'Borrowed' }, { id: 'cleared', label: 'Cleared' }].map((item) => <button key={item.id} className={filter === item.id ? 'active' : ''} onClick={() => setFilter(item.id)}>{item.label}</button>)}</div><span className="muted">{visible.length} records</span></div>{!visible.length ? <EmptyState title="A clean slate" description="Keep your loans and repayments together when there’s something to track." /> : <div className="table-scroll"><table className="data-table"><thead><tr><th>Person</th><th>Type</th><th>Amount</th><th>Repaid</th><th>Outstanding</th><th>Status</th><th><span className="sr-only">Action</span></th></tr></thead><tbody>{visible.map((loan) => <tr key={loan.id}><td><div className="person-cell"><span className="person-avatar">{loan.name.slice(0, 1).toUpperCase()}</span><span><strong>{loan.name}</strong><small>{shortDate(loan.date)}{loan.note ? ` · ${loan.note}` : ''}</small></span></div></td><td><Badge tone={loan.direction === 'lent' ? 'purple' : 'neutral'}>{loan.direction === 'lent' ? 'Lent' : 'Borrowed'}</Badge></td><td>{formatMoney(loan.amountMinor)}</td><td className="muted">{formatMoney(loan.repaidMinor)}</td><td className="amount-cell">{formatMoney(loan.amountMinor - loan.repaidMinor)}</td><td><Badge tone={loan.repaidMinor === loan.amountMinor ? 'green' : 'amber'}>{loan.repaidMinor === loan.amountMinor ? 'Cleared' : 'Outstanding'}</Badge></td><td>{loan.repaidMinor < loan.amountMinor && <button className="text-button" onClick={() => setRepayment(loan)}>Record payment</button>}</td></tr>)}</tbody></table></div>}</section><p className="page-footnote">Loan balances are tracked separately from spending. Sample loan records stay in this browser’s demo workspace.</p>{adding && <LoanEditor onClose={() => setAdding(false)} />}{repayment && <RepaymentModal loan={repayment} onClose={() => setRepayment(null)} onSave={(amount) => { saveLoan({ ...repayment, repaidMinor: repayment.repaidMinor + amount }, repayment); setRepayment(null); }} />}</div>;
+const filters = [
+  { id: 'all', label: 'All loans' },
+  { id: 'lent', label: 'Lent' },
+  { id: 'borrowed', label: 'Borrowed' },
+  { id: 'cleared', label: 'Settled' },
+] as const;
+
+function remaining(loan: Loan) {
+  return loan.amountMinor - loan.repaidMinor;
 }
 
-function LoanEditor({ onClose }: { onClose: () => void }) {
-  const { saveLoan } = useWorkspace();
+function LoanDate({ date }: { date: string }) {
+  return <time dateTime={date}>{shortDate(date)} {date.slice(0, 4)}</time>;
+}
+
+export function LoansPage() {
+  const { loanApi, connectedAt } = useWorkspace();
+  const [loans, setLoans] = useState<Loan[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const loadVersion = useRef(0);
+  const [adding, setAdding] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<(typeof filters)[number]['id']>('all');
+
+  useEffect(() => {
+    if (!loanApi) return;
+    const version = ++loadVersion.current;
+    setLoading(true);
+    setLoadError('');
+    loanApi.listLoans().then((items) => {
+      if (version === loadVersion.current) setLoans(items);
+    }).catch((error: Error) => {
+      if (version === loadVersion.current) setLoadError(error.message);
+    }).finally(() => {
+      if (version === loadVersion.current) setLoading(false);
+    });
+    return () => { loadVersion.current++; };
+  }, [loanApi, connectedAt, retry]);
+
+  const lent = loans.filter((item) => remaining(item) > 0 && item.direction === 'lent');
+  const borrowed = loans.filter((item) => remaining(item) > 0 && item.direction === 'borrowed');
+  const settled = loans.filter((item) => remaining(item) === 0).length;
+  const visible = loans.filter((item) => filter === 'all' || (filter === 'cleared' ? remaining(item) === 0 : item.direction === filter));
+  const selected = loans.find((loan) => loan.id === selectedId);
+
+  function saveLoan(saved: Loan) {
+    loadVersion.current++;
+    setLoading(false);
+    setLoans((items) => {
+      const existing = items.find((loan) => loan.id === saved.id);
+      if (!existing) return [...items, saved].sort((a, b) => b.date.localeCompare(a.date));
+      if (existing.repaidMinor >= saved.repaidMinor) return items;
+      return items.map((loan) => loan.id === saved.id ? saved : loan);
+    });
+  }
+
+  return <div className="page-content">
+    <PageHeading title="Loans & lending" description="Track money you’ve lent or borrowed and record repayments."
+      action={<button type="button" className="button button-primary" onClick={() => setAdding(true)} disabled={!loanApi || loading}>
+        <Plus size={17} aria-hidden="true" />Add loan
+      </button>} />
+
+    {!loading && !loadError && <div className="metrics-grid budget-metrics">
+      <MetricCard label="Owed to you" value={formatMoney(sumMoney(lent, remaining))} detail={`${lent.length} outstanding`} icon={<HandCoins size={18} />} tone="green" />
+      <MetricCard label="You owe" value={formatMoney(sumMoney(borrowed, remaining))} detail={`${borrowed.length} outstanding`} icon={<Landmark size={18} />} />
+      <MetricCard label="Settled loans" value={settled} detail={`Of ${loans.length} total loans`} icon={<CheckCircle2 size={18} />} tone="blue" />
+    </div>}
+
+    <section className="card" aria-busy={loading}>
+      {loading ? <p className="table-summary" role="status">Loading loans…</p> : loadError ?
+        <EmptyState title="Couldn’t load loans" description={loadError}
+          action={<button type="button" className="button button-secondary" onClick={() => setRetry((value) => value + 1)}>Try again</button>} /> : <>
+        <div className="transaction-toolbar">
+          <div className="page-tabs" role="group" aria-label="Filter loans">
+            {filters.map((item) => <button key={item.id} type="button" aria-pressed={filter === item.id}
+              className={filter === item.id ? 'active' : ''} onClick={() => setFilter(item.id)}>{item.label}</button>)}
+          </div>
+          <span className="muted">{visible.length} {visible.length === 1 ? 'loan' : 'loans'}</span>
+        </div>
+        {!visible.length ? <EmptyState title={loans.length ? 'No matching loans' : 'No loans yet'}
+          description={loans.length ? 'Choose another filter to see your loans.' : 'Add a loan to track its balance and repayments.'} /> :
+          <div className="table-scroll"><table className="data-table">
+            <thead><tr><th>Person</th><th>Type</th><th>Loan amount</th><th>Repaid</th><th>Remaining</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <tbody>{visible.map((loan) => <tr key={loan.id}>
+              <td><div className="person-cell">
+                <span className="person-avatar">{loan.name.slice(0, 1).toUpperCase()}</span>
+                <span><strong>{loan.name}</strong><small><LoanDate date={loan.date} />{loan.note && ` · ${loan.note}`}</small></span>
+              </div></td>
+              <td><Badge tone={loan.direction === 'lent' ? 'green' : 'neutral'}>{loan.direction === 'lent' ? 'Lent' : 'Borrowed'}</Badge></td>
+              <td>{formatMoney(loan.amountMinor)}</td>
+              <td>{formatMoney(loan.repaidMinor)}</td>
+              <td className="amount-cell">{formatMoney(remaining(loan))}</td>
+              <td><Badge tone={remaining(loan) ? 'amber' : 'green'}>{remaining(loan) ? 'Outstanding' : 'Settled'}</Badge></td>
+              <td><button type="button" className="text-button nowrap" onClick={() => setSelectedId(loan.id)}>
+                {remaining(loan) ? 'Record repayment' : 'View repayments'}
+              </button></td>
+            </tr>)}</tbody>
+          </table></div>}
+      </>}
+    </section>
+    <p className="page-footnote">Loans and repayments are tracked separately from spending and budgets.</p>
+
+    {adding && <LoanEditor onClose={() => setAdding(false)} onSave={(saved) => { saveLoan(saved); setAdding(false); }} />}
+    {selected && <LoanDetails key={selected.id} loan={selected} onClose={() => setSelectedId(null)} onSave={saveLoan} />}
+  </div>;
+}
+
+function LoanEditor({ onClose, onSave }: { onClose: () => void; onSave: (loan: Loan) => void }) {
+  const { loanApi, notify } = useWorkspace();
   const [name, setName] = useState('');
+  const [direction, setDirection] = useState<Loan['direction']>('lent');
   const [amount, setAmount] = useState('');
-  const [direction, setDirection] = useState<'lent' | 'borrowed'>('lent');
-  const [date, setDate] = useState(localToday());
+  const [date, setDate] = useState(localToday);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
-  function submit(event: FormEvent) {
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    try { if (!name.trim()) throw new Error('Enter a name.'); if (!validDate(date)) throw new Error('Choose a valid date.'); saveLoan({ name: name.trim(), amountMinor: parseMoney(amount), repaidMinor: 0, direction, date, note: note.trim() }); onClose(); }
-    catch (error) { setError((error as Error).message); }
+    if (!loanApi || saving) return;
+    setError('');
+    setSaving(true);
+    try {
+      if (!name.trim()) throw new Error('Enter a name.');
+      if (!validDate(date)) throw new Error('Choose a valid loan date.');
+      const saved = await loanApi.createLoan({ name: name.trim(), direction, amountMinor: parseMoney(amount), date, note: note.trim() });
+      notify('Loan added');
+      onSave(saved);
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
   }
-  return <Modal title="Add a loan record" description="Keep track of a little money between people." onClose={onClose}><form className="form-stack" onSubmit={submit}><label>Name<input value={name} onChange={(event) => setName(event.target.value)} placeholder="Who’s it with?" required maxLength={100} /></label><div className="form-row"><label>Type<select value={direction} onChange={(event) => setDirection(event.target.value as 'lent' | 'borrowed')}><option value="lent">I lent money</option><option value="borrowed">I borrowed money</option></select></label><label>Amount (₹)<input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" required /></label></div><label>Date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label><label>Note <span className="optional">optional</span><input value={note} onChange={(event) => setNote(event.target.value)} placeholder="A little context" maxLength={200} /></label>{error && <p className="form-error" role="alert">{error}</p>}<div className="modal-actions"><button type="button" className="button button-secondary" onClick={onClose}>Cancel</button><button className="button button-primary">Save record</button></div></form></Modal>;
+
+  return <Modal title="Add a loan" onClose={() => { if (!saving) onClose(); }}>
+    <form className="form-stack" onSubmit={submit} aria-busy={saving}>
+      <label>Person or lender<input value={name} onChange={(event) => setName(event.target.value)} required maxLength={100} /></label>
+      <div className="form-row">
+        <label>Type<select value={direction} onChange={(event) => setDirection(event.target.value as Loan['direction'])}>
+          <option value="lent">I lent money</option><option value="borrowed">I borrowed money</option>
+        </select></label>
+        <label>Amount (₹)<input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" required /></label>
+      </div>
+      <label>Loan date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
+      <label>Note (optional)<input value={note} onChange={(event) => setNote(event.target.value)} maxLength={200} /></label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="modal-actions">
+        <button type="button" className="button button-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+        <button type="submit" className="button button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save loan'}</button>
+      </div>
+    </form>
+  </Modal>;
 }
 
-function RepaymentModal({ loan, onClose, onSave }: { loan: Loan; onClose: () => void; onSave: (amount: number) => void }) {
-  const remaining = loan.amountMinor - loan.repaidMinor;
-  const [amount, setAmount] = useState(moneyInput(remaining));
+function LoanDetails({ loan, onClose, onSave }: { loan: Loan; onClose: () => void; onSave: (loan: Loan) => void }) {
+  const { loanApi, notify } = useWorkspace();
+  const [payments, setPayments] = useState<LoanRepayment[]>([]);
+  const [historyStatus, setHistoryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [reload, setReload] = useState(0);
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState(localToday);
+  const [note, setNote] = useState('');
   const [error, setError] = useState('');
-  function submit(event: FormEvent) { event.preventDefault(); try { const value = parseMoney(amount); if (value > remaining) throw new Error('The payment cannot exceed the outstanding balance.'); onSave(value); } catch (error) { setError((error as Error).message); } }
-  return <Modal title={`Record payment · ${loan.name}`} description={`${formatMoney(remaining)} is still outstanding.`} onClose={onClose}><form className="form-stack" onSubmit={submit}><label>Payment amount (₹)<input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} required /></label>{error && <p className="form-error" role="alert">{error}</p>}<div className="modal-actions"><button className="button button-secondary" type="button" onClick={onClose}>Cancel</button><button className="button button-primary">Record payment</button></div></form></Modal>;
+  const [saving, setSaving] = useState(false);
+  const outstanding = remaining(loan);
+
+  useEffect(() => {
+    if (!loanApi) return;
+    let active = true;
+    setHistoryStatus('loading');
+    loanApi.listLoanRepayments(loan.id).then((items) => {
+      if (active) {
+        setPayments(items);
+        setHistoryStatus('ready');
+      }
+    }).catch(() => { if (active) setHistoryStatus('error'); });
+    return () => { active = false; };
+  }, [loanApi, loan.id, reload]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!loanApi || saving) return;
+    setError('');
+    setSaving(true);
+    try {
+      const amountMinor = parseMoney(amount);
+      if (amountMinor > outstanding) throw new Error('The repayment cannot exceed the outstanding balance.');
+      if (!validDate(date) || date < loan.date) throw new Error('The repayment date cannot be before the loan date.');
+      const saved = await loanApi.recordLoanRepayment(loan.id, { amountMinor, date, note: note.trim() });
+      onSave(saved);
+      setAmount('');
+      setNote('');
+      setReload((value) => value + 1);
+      notify('Repayment recorded');
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <Modal title={`Repayments · ${loan.name}`} description={outstanding ? `${formatMoney(outstanding)} remaining` : 'This loan is fully settled.'}
+    onClose={() => { if (!saving) onClose(); }}>
+    {outstanding > 0 && <form className="form-stack" onSubmit={submit} aria-busy={saving}>
+      <div className="form-row">
+        <label>Repayment amount (₹)<input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" required /></label>
+        <label>Repayment date<input type="date" min={loan.date} value={date} onChange={(event) => setDate(event.target.value)} required /></label>
+      </div>
+      <label>Note (optional)<input value={note} onChange={(event) => setNote(event.target.value)} maxLength={200} /></label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="modal-actions"><button type="submit" className="button button-primary" disabled={saving}>{saving ? 'Recording…' : 'Record repayment'}</button></div>
+    </form>}
+
+    <section className="loan-history" aria-label="Repayment history" aria-busy={historyStatus === 'loading'}>
+      <h3>Repayment history</h3>
+      {historyStatus === 'loading' && <p className="muted" role="status">Loading repayments…</p>}
+      {historyStatus === 'error' && <p className="form-error" role="alert">Couldn’t load repayments. <button type="button" className="text-button" onClick={() => setReload((value) => value + 1)}>Try again</button></p>}
+      {historyStatus === 'ready' && (payments.length === 0 ? <p className="muted">No repayments recorded.</p> :
+        <ul>{payments.map((payment) => <li key={payment.id}>
+          <span><LoanDate date={payment.date} />{payment.note && <small>{payment.note}</small>}</span>
+          <strong>{formatMoney(payment.amountMinor)}</strong>
+        </li>)}</ul>)}
+    </section>
+  </Modal>;
 }
