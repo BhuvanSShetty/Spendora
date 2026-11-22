@@ -1,0 +1,34 @@
+import { CalendarDays, Inbox, ReceiptText, Sparkles, Target, Wallet } from 'lucide-react';
+import type { Page, Transaction } from '../types';
+import { useWorkspace } from '../store/WorkspaceProvider';
+import { budgetRows, monthTransactions, totals } from '../lib/analytics';
+import { daysInMonth, localToday, monthLabel, relativeMonth } from '../lib/dates';
+import { formatMoney, sumMoney } from '../lib/money';
+import { CategoryBreakdown, FrequencyChart, SpendingTrend } from '../components/charts/SpendingCharts';
+import { TransactionTable } from '../components/transactions/TransactionTable';
+import { CategoryIcon } from '../components/ui/CategoryIcon';
+import { Badge, CardHeading, MetricCard, PageHeading } from '../components/ui/Shared';
+
+export function OverviewPage({ navigate, onEdit }: { navigate: (page: Page) => void; onEdit: (transaction: Transaction) => void }) {
+  const { data, month, mode } = useWorkspace();
+  const current = monthTransactions(data.transactions, month);
+  const previous = totals(monthTransactions(data.transactions, relativeMonth(month, -1)));
+  const summary = totals(current);
+  const limits = data.budgets.filter((item) => item.month === month);
+  const budget = sumMoney(limits, (item) => item.limitMinor);
+  const hasBudget = limits.length > 0;
+  const pending = data.transactions.filter((item) => item.reviewStatus === 'needs_review');
+  const change = previous.net > 0n ? Number((summary.net - previous.net) * 10000n / previous.net) / 100 : undefined;
+  const elapsed = localToday().startsWith(month) ? Number(localToday().slice(-2)) : daysInMonth(month);
+  const recent = [...current].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  const rows = budgetRows(data.transactions, data.categories, data.budgets, month).filter((item) => item.hasBudget).sort((a, b) => a.actualMinor === b.actualMinor ? 0 : a.actualMinor > b.actualMinor ? -1 : 1).slice(0, 4);
+
+  return <div className="page-content"><PageHeading eyebrow="A LITTLE CLARITY, EVERY DAY" title="Your spending, at a glance" description={`Here’s your financial picture for ${monthLabel(month)}.`} action={<Badge tone={mode === 'demo' ? 'purple' : 'green'}>{mode === 'demo' ? 'Sample workspace' : 'Your workspace'}</Badge>} />
+    <div className="metrics-grid"><MetricCard label="Net spending" value={formatMoney(summary.net)} detail="Your expenses, less refunds" icon={<Wallet size={19} />} trend={change === undefined ? undefined : { value: change, label: 'vs. previous month' }} /><MetricCard label="Budget remaining" value={hasBudget ? formatMoney(budget - summary.net) : 'Not set'} detail={hasBudget ? `of ${formatMoney(budget)} monthly budget` : 'Set a budget to stay on track'} icon={<Target size={19} />} tone="green" /><MetricCard label="Daily average" value={formatMoney(summary.net / BigInt(Math.max(elapsed, 1)))} detail={`across ${elapsed} calendar days`} icon={<CalendarDays size={19} />} tone="blue" /><MetricCard label="Transactions" value={summary.count.toLocaleString('en-IN')} detail={`${pending.length} waiting for your review`} icon={<ReceiptText size={19} />} tone="amber" /></div>
+    {!data.categories.length && <div className="info-banner"><span>Welcome to your workspace. Add your categories and accounts to start organising expenses.</span><a href="#/settings" className="text-button">Set up workspace</a></div>}
+    {pending.length > 0 && <div className="review-banner"><span className="review-banner-icon"><Sparkles size={21} /></span><div><strong>A few details, a clearer picture.</strong><p>{pending.length} transactions are ready for a quick review. Finish them now or come back later.</p></div><button className="button button-review" onClick={() => navigate('review')}>Review transactions<span>{pending.length}</span></button></div>}
+    <div className="dashboard-grid"><SpendingTrend transactions={data.transactions} month={month} /><CategoryBreakdown transactions={current} categories={data.categories} /></div>
+    <div className="dashboard-grid"><section className="card recent-card"><CardHeading title="Recent transactions" description="The little things that add up." action={<button className="text-button" onClick={() => navigate('transactions')}>View all</button>} /><TransactionTable items={recent} onEdit={onEdit} compact /></section><section className="card budget-preview"><CardHeading title="Your budgets" description="A little intention goes a long way." action={<button className="text-button" onClick={() => navigate('budgets')}>Manage</button>} />{rows.length ? <div className="budget-preview-list">{rows.map((row) => <div className="budget-preview-item" key={row.category.id}><div className="budget-preview-top"><CategoryIcon category={row.category} small /><span>{row.category.name}</span><strong>{formatMoney(row.actualMinor)}</strong></div><div className={`progress-track ${row.status === 'Over budget' ? 'over' : ''}`}><span style={{ width: `${Math.max(0, Math.min(row.ratio, 100))}%`, backgroundColor: row.status === 'Over budget' ? '#e47777' : row.category.color }} /></div><div className="budget-preview-meta"><span>of {formatMoney(row.limitMinor)}</span><span>{row.status === 'Over budget' ? 'Over budget' : `${Math.max(0, Math.round(row.ratio))}% used`}</span></div></div>)}</div> : <div className="mini-empty"><Target size={27} /><p>A budget gives every category a little direction.</p><button className="button button-secondary" onClick={() => navigate('budgets')}>Set a budget</button></div>}</section></div>
+    <div className="dashboard-grid frequency-grid"><FrequencyChart transactions={current} categories={data.categories} /><section className="card month-notes"><span className="notes-icon"><Inbox size={22} /></span><span className="eyebrow">YOUR MONTH IN PERSPECTIVE</span><h2>Small expenses.<br />A bigger picture.</h2><p>You recorded <strong>{summary.count} expenses</strong> this month. Keeping categories up to date makes your trends easier to understand.</p><div className="month-note-stat"><span>Refunds received</span><strong>{formatMoney(summary.refunds)}</strong></div><div className="month-note-stat"><span>Categories with budgets</span><strong>{limits.length}</strong></div><button className="button button-secondary" onClick={() => navigate('analytics')}>Explore your analytics</button></section></div>
+  </div>;
+}
