@@ -30,7 +30,7 @@ export function breakdown(transactions: Transaction[], categories: Category[]) {
     if (!isCounted(transaction) || !['expense', 'refund'].includes(transaction.kind)) continue;
     const category = categories.find((item) => item.id === transaction.categoryId);
     const id = category?.id ?? 'uncategorised';
-    const current = map.get(id) ?? { id, name: category?.name ?? 'Uncategorised', color: category?.color ?? '#a2a6b8', amountMinor: 0n, count: 0 };
+    const current = map.get(id) ?? { id, name: category?.name ?? 'Uncategorised', color: category?.color ?? '#a6a6a6', amountMinor: 0n, count: 0 };
     current.amountMinor += BigInt(expenseImpact(transaction));
     if (transaction.kind === 'expense') current.count += 1;
     map.set(id, current);
