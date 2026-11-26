@@ -1,14 +1,106 @@
-import { useEffect, useState } from 'react';
-import { Download, Link2, RefreshCw, ShieldCheck, UserRound } from 'lucide-react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { Check, Download, LogOut, Pencil } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceProvider';
 import { exportTransactions } from '../lib/export';
+import { transactionRowsPerPage } from '../lib/display';
 import { Badge, CardHeading, Modal, PageHeading } from '../components/ui/Shared';
 import { WorkspaceLists } from '../components/settings/WorkspaceLists';
 
-export function SettingsPage({ onConnect }: { onConnect: () => void }) {
-  const { data, mode, disconnect, resetDemo, connectedAt } = useWorkspace();
-  const [resetting, setResetting] = useState(false);
-  const [density, setDensity] = useState(() => { try { return localStorage.getItem('spendora.density') || 'comfortable'; } catch { return 'comfortable'; } });
-  useEffect(() => { document.documentElement.dataset.density = density; try { localStorage.setItem('spendora.density', density); } catch { /* Display preferences are optional. */ } }, [density]);
-  return <div className="page-content"><PageHeading title="Your workspace, your way" description="A few preferences to make Spendora feel a little more like you." /><div className="settings-grid"><WorkspaceLists /><section className="card settings-card"><CardHeading title="Personal workspace" description="Your profile and account connection." /><div className="settings-profile"><span className="large-avatar"><UserRound size={30} /></span><div><h3>{data.profile.name}</h3><p>{mode === 'demo' ? 'Exploring with fictional sample records' : 'Connected personal account'}</p></div><Badge tone={mode === 'demo' ? 'purple' : 'green'}>{mode === 'demo' ? 'Demo' : 'Connected'}</Badge></div><dl className="settings-details"><div><dt>Currency</dt><dd>Indian rupee · INR</dd></div><div><dt>Timezone</dt><dd>{data.profile.timezone}</dd></div><div><dt>Capture access</dt><dd>{data.profile.captureEnabled ? 'Enabled' : 'Not enabled'}</dd></div><div><dt>Last refresh</dt><dd>{connectedAt ? new Date(connectedAt).toLocaleString('en-IN') : 'Demo workspace'}</dd></div></dl><button className="button button-secondary" onClick={mode === 'demo' ? onConnect : disconnect}><Link2 size={16} />{mode === 'demo' ? 'Connect your workspace' : 'Disconnect workspace'}</button></section><section className="card settings-card"><CardHeading title="A comfortable view" description="Choose how much space your transaction rows use." /><div className="density-options"><button className={density === 'comfortable' ? 'selected' : ''} onClick={() => setDensity('comfortable')}><span className="density-preview"><i /><i /><i /></span><strong>Comfortable</strong><span>A little more breathing room</span></button><button className={density === 'compact' ? 'selected' : ''} onClick={() => setDensity('compact')}><span className="density-preview compact-preview"><i /><i /><i /><i /></span><strong>Compact</strong><span>More records in one view</span></button></div><div className="privacy-note"><ShieldCheck size={19} /><p>Account access tokens stay in memory for this tab. Demo changes and display preferences are saved only in this browser.</p></div></section><section className="card settings-card"><CardHeading title="Your data" description="Keep a copy or start exploring again." /><div className="settings-action"><div><strong>Export your transactions</strong><p>All loaded months, with dates, categories, amounts, and remarks.</p></div><button className="button button-secondary" onClick={() => exportTransactions(data.transactions, data.categories, 'all-months')}><Download size={16} />Export CSV</button></div>{mode === 'demo' && <div className="settings-action"><div><strong>Reset the demo</strong><p>Restore the original fictional transactions, budgets, and loan records.</p></div><button className="button button-secondary" onClick={() => setResetting(true)}><RefreshCw size={16} />Reset demo</button></div>}</section><section className="card settings-card"><CardHeading title="Review, on your terms" description="Capture first. Add context when you have time." /><div className="preference-note"><span className="preference-icon">☾</span><div><h3>An evening moment of clarity</h3><p>The review inbox keeps every unreviewed transaction together. You can finish them here at any time.</p><Badge>Reminder delivery coming later</Badge></div></div><p className="form-note">No notifications are scheduled by this website yet. Immediate prompts and evening reminders will be connected through the mobile app and reminder service.</p></section></div>{resetting && <Modal title="Start the demo fresh?" description="Your demo edits will be replaced with the original sample records. Your live account is not affected." onClose={() => setResetting(false)}><div className="modal-actions"><button className="button button-secondary" onClick={() => setResetting(false)}>Keep my edits</button><button className="button button-primary" onClick={() => { resetDemo(); setResetting(false); }}>Reset demo</button></div></Modal>}</div>;
+export function SettingsPage() {
+  const { data } = useWorkspace();
+  return <div className="page-content"><PageHeading title="Your workspace, your way" description="A few preferences to make Spendora feel a little more like you." /><div className="settings-grid"><WorkspaceLists /><PersonalWorkspace /><TransactionDensity /><section className="card settings-card"><CardHeading title="Your data" description="Export a copy of your records." /><div className="settings-action"><div><strong>Export your transactions</strong><p>All loaded months, with dates, categories, amounts, and remarks.</p></div><button className="button button-secondary" onClick={() => exportTransactions(data.transactions, data.categories, 'all-months')}><Download size={16} />Export CSV</button></div></section><section className="card settings-card"><CardHeading title="Review, on your terms" description="Capture first. Add context when you have time." /><div className="preference-note"><span className="preference-icon">☾</span><div><h3>An evening moment of clarity</h3><p>The review inbox keeps every unreviewed transaction together. You can finish them here at any time.</p><Badge>Reminder delivery coming later</Badge></div></div><p className="form-note">No notifications are scheduled by this website yet. Immediate prompts and evening reminders will be connected through the mobile app and reminder service.</p></section></div></div>;
+}
+
+
+const densityOptions = [
+  { id: 'comfortable', label: 'Comfortable', previewRows: 3 },
+  { id: 'compact', label: 'Compact', previewRows: 5 },
+] as const;
+
+function TransactionDensity() {
+  const { density, setDensity } = useWorkspace();
+
+  return <section className="card settings-card">
+    <CardHeading title="Transaction row spacing" description="Choose how many transactions fit on a page." />
+    <div className="density-options" role="group" aria-label="Transaction row spacing">
+      {densityOptions.map((option) => <button key={option.id} type="button" aria-pressed={density === option.id}
+        className={density === option.id ? 'selected' : ''} onClick={() => setDensity(option.id)}>
+        <span className={`density-preview ${option.id === 'compact' ? 'compact-preview' : ''}`} aria-hidden="true">
+          {Array.from({ length: option.previewRows }, (_, index) => <i key={index} />)}
+        </span>
+        <strong>{option.label}{density === option.id && <Check size={15} aria-hidden="true" />}</strong>
+        <span>{transactionRowsPerPage[option.id]} transactions per page</span>
+      </button>)}
+    </div>
+    <div className="density-actions">
+      <p className="form-note">Saved in this browser.</p>
+      <a className="text-button" href="#/transactions">View transactions</a>
+    </div>
+  </section>;
+}
+
+function PersonalWorkspace() {
+  const { data, disconnect, connectedAt } = useWorkspace();
+  const [editing, setEditing] = useState(false);
+  const displayName = data.profile.name || 'Your workspace';
+
+  return <section className="card settings-card">
+    <CardHeading title="Personal workspace" description="Your profile and account connection."
+      action={<button type="button" className="button button-secondary small-button" onClick={() => setEditing(true)}>
+        <Pencil size={15} aria-hidden="true" />Edit name
+      </button>} />
+    <div className="settings-profile">
+      <span className="large-avatar" aria-hidden="true">{Array.from(displayName)[0].toUpperCase()}</span>
+      <div><h3>{displayName}</h3><p>Connected personal account</p></div>
+      <Badge tone="green">Connected</Badge>
+    </div>
+    <dl className="settings-details">
+      <div><dt>Currency</dt><dd>Indian rupee · INR</dd></div>
+      <div><dt>Timezone</dt><dd>{data.profile.timezone}</dd></div>
+      <div><dt>Capture access</dt><dd>{data.profile.captureEnabled ? 'Enabled' : 'Not enabled'}</dd></div>
+      <div><dt>Last refresh</dt><dd>{connectedAt ? new Date(connectedAt).toLocaleString('en-IN') : '—'}</dd></div>
+    </dl>
+    <button type="button" className="button button-secondary" onClick={disconnect}><LogOut size={16} />Sign out</button>
+    {editing && <DisplayNameEditor initialName={data.profile.name} onClose={() => setEditing(false)} />}
+  </section>;
+}
+
+function DisplayNameEditor({ initialName, onClose }: { initialName: string; onClose: () => void }) {
+  const { setDisplayName } = useWorkspace();
+  const [name, setName] = useState(initialName);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    const trimmed = name.trim();
+    if (!trimmed || Array.from(trimmed).length > 80) {
+      setError('Enter a display name between 1 and 80 characters.');
+      return;
+    }
+
+    setError('');
+    setSaving(true);
+    try {
+      await setDisplayName(trimmed);
+      onClose();
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <Modal title="Edit display name" onClose={() => { if (!saving) onClose(); }}>
+    <form className="form-stack" onSubmit={submit} aria-busy={saving}>
+      <label>Display name<input autoComplete="nickname" value={name} onChange={(event) => setName(event.target.value)} required /></label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="modal-actions">
+        <button type="button" className="button button-secondary" onClick={onClose} disabled={saving}>Cancel</button>
+        <button type="submit" className="button button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save name'}</button>
+      </div>
+    </form>
+  </Modal>;
 }

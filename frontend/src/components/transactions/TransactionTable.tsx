@@ -4,16 +4,17 @@ import type { Transaction } from '../../types';
 import { useWorkspace } from '../../store/WorkspaceProvider';
 import { formatMoney } from '../../lib/money';
 import { shortDate } from '../../lib/dates';
+import { transactionRowsPerPage } from '../../lib/display';
 import { CategoryIcon, safeColor } from '../ui/CategoryIcon';
 import { Badge, EmptyState, Modal } from '../ui/Shared';
 
 export function TransactionTable({ items, onEdit, compact = false }: { items: Transaction[]; onEdit: (transaction: Transaction) => void; compact?: boolean }) {
-  const { data, deleteTransaction, notify } = useWorkspace();
+  const { data, density, deleteTransaction, notify } = useWorkspace();
   const [page, setPage] = useState(0);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
   const [busy, setBusy] = useState(false);
-  const size = compact ? 5 : 8;
-  useEffect(() => setPage(0), [items.length, compact]);
+  const size = compact ? 5 : transactionRowsPerPage[density];
+  useEffect(() => setPage(0), [items.length, size]);
   const pages = Math.max(1, Math.ceil(items.length / size));
   const currentPage = Math.min(page, pages - 1);
   const visible = compact ? items.slice(0, size) : items.slice(currentPage * size, (currentPage + 1) * size);
