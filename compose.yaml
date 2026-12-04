@@ -1,0 +1,38 @@
+name: spendora
+services:
+  db:
+    extends:
+      file: backend/compose.yaml
+      service: db
+  migrate:
+    extends:
+      file: backend/compose.yaml
+      service: migrate
+    build:
+      context: ./backend
+      target: production
+  api:
+    extends:
+      file: backend/compose.yaml
+      service: api
+    build:
+      context: ./backend
+      target: production
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+  worker:
+    extends:
+      file: backend/compose.yaml
+      service: worker
+    build:
+      context: ./backend
+      target: production
+volumes:
+  postgres_data:
