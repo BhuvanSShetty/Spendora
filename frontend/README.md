@@ -1,10 +1,7 @@
 # Spendora frontend
 
 React 19, TypeScript, Vite, Recharts, and Lucide icons. A responsive expense workspace
-with fictional data by default and an adapter for the existing Go API.
-
-**Source only:** dependencies, type checking, tests, builds, Docker, and visual
-previews have not been executed.
+that loads your records from the Go API after sign-in.
 
 ## Screens
 
@@ -14,15 +11,12 @@ previews have not been executed.
 | Transactions | Search, category/type/status filters, sorting, pagination, CRUD, CSV |
 | Analytics | Daily/weekly/six-month trend, breakdown, frequency, category insights |
 | Budgets | Budget dashboard, setup table, limits, remaining, over-budget status |
+| Loans & lending | Record loans and repayments, check outstanding balances and history |
 | Review inbox | Category/remarks, confirm, later, exclude, unresolved-capture notice |
-| Loans & lending | Fictional loans, repayments, outstanding and cleared states; demo only |
-| Connections | Capture key creation/revocation, manual Shortcut request setup, Android preview |
-| Settings | Categories, accounts, starter categories, connection, density, export, demo reset |
+| Connections | Capture key creation/revocation, manual Shortcut request setup |
+| Settings | Categories, accounts, density, export, sign out |
 
-The 17 expense categories and workbook view types are reflected in the demo. Private
-workbook rows were not imported. The default month is November 2026 with sample
-records from September through early December 2026. Demo data is kept in browser
-storage; live API data and tokens are not persisted there.
+The workspace opens on the current month. A local refresh cookie lasts up to seven days.
 
 ## Commands for later use
 
@@ -55,7 +49,7 @@ Optional: copy `frontend/.env.example` to `frontend/.env.local`.
 
 In local mode, start the backend and connect with its `DEV_ACCESS_TOKEN`. In
 production, configure RS256 token validation as described in `backend/README.md`.
-The account token stays in memory until disconnect or reload. A `capture:write`
+Access tokens last ten minutes. On mobile they also use tab session storage. A refresh cookie restores the session after a reload. A `capture:write`
 Shortcut key cannot read the dashboard.
 
 The connector loads every transaction page, rejecting an incomplete load after 200
@@ -92,7 +86,7 @@ backend production configuration remains in `backend/compose.production.yaml`.
 
 ## Source organisation
 
-`WorkspaceProvider` owns the selected period, isolated demo/live state, mutations,
+`WorkspaceProvider` owns the selected period, authenticated workspace state, mutations,
 and toasts. Pages compose feature components. `lib/api.ts` translates the Go API’s
 snake_case models into UI types; `lib/analytics.ts` contains spending rules;
 `lib/money.ts` handles paise; `lib/export.ts` protects CSV text from formulas.
@@ -103,9 +97,8 @@ tabular category insights complement the visuals. The design includes desktop,
 tablet, mobile, keyboard focus, and reduced-motion styles. Browser and assistive
 technology checks are still required; none have been run.
 
-Live loans, reminder delivery, account signup/session flows, Excel import, checkout,
+Reminder delivery, account signup/session flows, Excel import, checkout,
 native capture apps, and a ready-to-install Apple Shortcut remain unimplemented.
-The Android notification is explicitly a sample, not an installed integration.
 
 Hosting instructions: [Vercel](../docs/hosting-vercel.md),
 [Render](../docs/hosting-render.md), and [AWS](../docs/hosting-aws.md).
