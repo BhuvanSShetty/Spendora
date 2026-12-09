@@ -15,8 +15,8 @@ import (
 
 	"expensetracker/internal/domain"
 	"expensetracker/internal/httpx"
-	"github.com/jackc/pgx/v5"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -24,7 +24,7 @@ const (
 	localSessionPrefix   = "et_session_"
 	localSessionCookie   = "spendora_local_session"
 	localSessionLifetime = 7 * 24 * time.Hour
-	localAccessLifetime = 10 * time.Minute
+	localAccessLifetime  = 10 * time.Minute
 )
 
 func setLocalSessionCookie(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
@@ -44,9 +44,9 @@ func validLocalSessionToken(token string) bool {
 }
 
 func (s *Server) signInStatus(w http.ResponseWriter, r *http.Request) {
-	local := s.config.Environment == "local"
+	local := s.config.Environment == "local" || s.config.AuthMode == "password"
 	var setup bool
-	if local {
+	if s.config.Environment == "local" {
 		err := s.store.Pool.QueryRow(r.Context(), "SELECT NOT EXISTS(SELECT 1 FROM local_sign_in WHERE user_id=$1)", s.localUserID).Scan(&setup)
 		if err != nil {
 			writeError(w, 503, "sign_in_unavailable", "Sign-in is temporarily unavailable.")
@@ -117,7 +117,11 @@ func (s *Server) localRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	claimWorkspace := input.SetupCode != ""
-	if claimWorkspace && subtle.ConstantTimeCompare([]byte(input.SetupCode), []byte(s.config.DevAccessToken)) != 1 {
+	if claimWorkspace && s.config.Environment != "local" {
+		writeError(w, 422, "invalid_setup_code", "Setup codes are unavailable.")
+		return
+	}
+	if claimWorkspace && subtle.ConstantTimeCompare([]byte(input.SetupCode), []byte(s.sessionSigningKey())) != 1 {
 		writeError(w, 401, "invalid_setup_code", "The setup code is incorrect.")
 		return
 	}
@@ -178,13 +182,13 @@ func (s *Server) issueLocalSession(w http.ResponseWriter, r *http.Request, userI
 		return
 	}
 	claims := jwt.RegisteredClaims{
-		Subject: userID,
-		ID: token,
-		Issuer: "spendora-local",
-		IssuedAt: jwt.NewNumericDate(time.Now()),
+		Subject:   userID,
+		ID:        token,
+		Issuer:    "spendora-local",
+		IssuedAt:  jwt.NewNumericDate(time.Now()),
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(localSessionLifetime)),
 	}
-	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(s.config.DevAccessToken))
+	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(s.sessionSigningKey()))
 	if err != nil {
 		writeError(w, 500, "sign_in_unavailable", "Sign-in is temporarily unavailable.")
 		return
@@ -206,7 +210,7 @@ func (s *Server) restoreLocalSession(w http.ResponseWriter, r *http.Request) {
 	}
 	claims := &jwt.RegisteredClaims{}
 	parsed, err := jwt.ParseWithClaims(cookie.Value, claims, func(token *jwt.Token) (any, error) {
-		return []byte(s.config.DevAccessToken), nil
+		return []byte(s.sessionSigningKey()), nil
 	}, jwt.WithValidMethods([]string{"HS256"}), jwt.WithIssuer("spendora-local"), jwt.WithExpirationRequired(), jwt.WithIssuedAt())
 	if err != nil || !parsed.Valid || !validLocalSessionToken(claims.ID) || claims.Subject == "" {
 		setLocalSessionCookie(w, r, "", -1)
@@ -260,19 +264,26 @@ func (s *Server) localSessionUser(ctx context.Context, digest [sha256.Size]byte)
 func (s *Server) signLocalAccess(userID, session string) (string, error) {
 	claims := jwt.RegisteredClaims{
 		Subject: userID, ID: session, Issuer: "spendora-local-access",
-		IssuedAt: jwt.NewNumericDate(time.Now()),
+		IssuedAt:  jwt.NewNumericDate(time.Now()),
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(localAccessLifetime)),
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(s.config.DevAccessToken))
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(s.sessionSigningKey()))
 }
 
 func (s *Server) parseLocalJWT(raw, issuer string) (*jwt.RegisteredClaims, error) {
 	claims := &jwt.RegisteredClaims{}
 	token, err := jwt.ParseWithClaims(raw, claims, func(*jwt.Token) (any, error) {
-		return []byte(s.config.DevAccessToken), nil
+		return []byte(s.sessionSigningKey()), nil
 	}, jwt.WithValidMethods([]string{"HS256"}), jwt.WithIssuer(issuer), jwt.WithExpirationRequired(), jwt.WithIssuedAt())
 	if err != nil || token == nil || !token.Valid || claims.Subject == "" || !validLocalSessionToken(claims.ID) {
 		return nil, errors.New("invalid local token")
 	}
 	return claims, nil
+}
+
+func (s *Server) sessionSigningKey() string {
+	if s.config.Environment == "local" {
+		return s.config.DevAccessToken
+	}
+	return s.config.SessionSigningKey
 }

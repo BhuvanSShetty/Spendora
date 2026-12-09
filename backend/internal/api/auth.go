@@ -43,7 +43,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		switch {
 		case strings.HasPrefix(parts[1], "et_capture_"):
 			p.UserID, p.CredentialID, err = s.store.AuthenticateCapture(r.Context(), parts[1])
-		case s.config.Environment == "local" && strings.Count(parts[1], ".") == 2:
+		case (s.config.Environment == "local" || s.config.AuthMode == "password") && strings.Count(parts[1], ".") == 2:
 			var claims *jwt.RegisteredClaims
 			claims, err = s.parseLocalJWT(parts[1], "spendora-local-access")
 			if err == nil {
