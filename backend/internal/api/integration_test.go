@@ -18,148 +18,274 @@ import (
 	"expensetracker/internal/config"
 	"expensetracker/internal/database"
 	"expensetracker/internal/domain"
-	"expensetracker/internal/secure"
 	store "expensetracker/internal/repositories"
+	"expensetracker/internal/secure"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const testToken="integration-test-token-at-least-32-characters"
+const testToken = "integration-test-token-at-least-32-characters"
 
-type testResponse struct { Status int; Header http.Header; Body []byte }
-
-func call(base,token,method,path string,input any,headers map[string]string)(testResponse,error) {
-	var body io.Reader
-	if input!=nil { b,err:=json.Marshal(input);if err!=nil{return testResponse{},err};body=bytes.NewReader(b) }
-	r,err:=http.NewRequest(method,base+path,body);if err!=nil{return testResponse{},err}
-	if token!="" {r.Header.Set("Authorization","Bearer "+token)}
-	if input!=nil {r.Header.Set("Content-Type","application/json")}
-	for key,value:=range headers {r.Header.Set(key,value)}
-	client:=&http.Client{Timeout:15*time.Second}
-	response,err:=client.Do(r);if err!=nil{return testResponse{},err};defer response.Body.Close()
-	b,err:=io.ReadAll(response.Body)
-	return testResponse{Status:response.StatusCode,Header:response.Header,Body:b},err
+type testResponse struct {
+	Status int
+	Header http.Header
+	Body   []byte
 }
 
-func mustCall(t *testing.T,base,token,method,path string,input any,headers map[string]string,status int) testResponse {
+func call(base, token, method, path string, input any, headers map[string]string) (testResponse, error) {
+	var body io.Reader
+	if input != nil {
+		b, err := json.Marshal(input)
+		if err != nil {
+			return testResponse{}, err
+		}
+		body = bytes.NewReader(b)
+	}
+	r, err := http.NewRequest(method, base+path, body)
+	if err != nil {
+		return testResponse{}, err
+	}
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	if input != nil {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	for key, value := range headers {
+		r.Header.Set(key, value)
+	}
+	client := &http.Client{Timeout: 15 * time.Second}
+	response, err := client.Do(r)
+	if err != nil {
+		return testResponse{}, err
+	}
+	defer response.Body.Close()
+	b, err := io.ReadAll(response.Body)
+	return testResponse{Status: response.StatusCode, Header: response.Header, Body: b}, err
+}
+
+func mustCall(t *testing.T, base, token, method, path string, input any, headers map[string]string, status int) testResponse {
 	t.Helper()
-	response,err:=call(base,token,method,path,input,headers)
-	if err!=nil {t.Fatal(err)}
-	if response.Status!=status {t.Fatalf("%s %s: got %d, want %d: %s",method,path,response.Status,status,response.Body)}
+	response, err := call(base, token, method, path, input, headers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.Status != status {
+		t.Fatalf("%s %s: got %d, want %d: %s", method, path, response.Status, status, response.Body)
+	}
 	return response
 }
 
-func decodeResponse[T any](t *testing.T,response testResponse) T {
-	t.Helper();var result T
-	if err:=json.Unmarshal(response.Body,&result);err!=nil {t.Fatal(err)}
+func decodeResponse[T any](t *testing.T, response testResponse) T {
+	t.Helper()
+	var result T
+	if err := json.Unmarshal(response.Body, &result); err != nil {
+		t.Fatal(err)
+	}
 	return result
 }
 
-func testServer(t *testing.T,pool *pgxpool.Pool)(*httptest.Server,domain.User) {
+func testServer(t *testing.T, pool *pgxpool.Pool) (*httptest.Server, domain.User) {
 	t.Helper()
-	db:=store.New(pool)
-	u,err:=db.Identity(context.Background(),"integration",domain.NewID());if err!=nil {t.Fatal(err)}
-	if err=db.GrantCapture(context.Background(),u.ID,"manual",30);err!=nil {t.Fatal(err)}
-	cipher,err:=secure.NewCipher(bytes.Repeat([]byte{42},32));if err!=nil {t.Fatal(err)}
-	server:=httptest.NewServer(New(config.Config{Environment:"local",DevAccessToken:testToken},db,cipher,slog.New(slog.NewTextHandler(io.Discard,nil)),u.ID).Handler())
-	t.Cleanup(func(){server.Close();_,_=pool.Exec(context.Background(),`DELETE FROM users WHERE id=$1`,u.ID)})
-	return server,u
+	db := store.New(pool)
+	u, err := db.Identity(context.Background(), "integration", domain.NewID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = db.GrantCapture(context.Background(), u.ID, "manual", 30); err != nil {
+		t.Fatal(err)
+	}
+	cipher, err := secure.NewCipher(bytes.Repeat([]byte{42}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(New(config.Config{Environment: "local", DevAccessToken: testToken}, db, cipher, slog.New(slog.NewTextHandler(io.Discard, nil)), u.ID).Handler())
+	t.Cleanup(func() { server.Close(); _, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE id=$1`, u.ID) })
+	return server, u
 }
 
 func TestPostgreSQLAPI(t *testing.T) {
-	dsn:=os.Getenv("TEST_DATABASE_URL")
-	if dsn=="" {t.Fatal("integration tests require TEST_DATABASE_URL; use compose.test.yaml")}
-	cfg,err:=pgxpool.ParseConfig(dsn);if err!=nil {t.Fatal("invalid test database configuration")}
-	if !strings.HasSuffix(cfg.ConnConfig.Database,"_test") {t.Fatal("test database name must end in _test")}
-	ctx,cancel:=context.WithTimeout(context.Background(),time.Minute);defer cancel()
-	pool,err:=database.Open(ctx,dsn,"local");if err!=nil {t.Fatal(err)};defer pool.Close()
-	if err=database.Migrate(ctx,pool);err!=nil {t.Fatal(err)}
-	if err=database.Migrate(ctx,pool);err!=nil {t.Fatalf("migration replay: %v",err)}
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Fatal("integration tests require TEST_DATABASE_URL; use compose.test.yaml")
+	}
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		t.Fatal("invalid test database configuration")
+	}
+	if !strings.HasSuffix(cfg.ConnConfig.Database, "_test") {
+		t.Fatal("test database name must end in _test")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	pool, err := database.Open(ctx, dsn, "local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if err = database.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if err = database.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migration replay: %v", err)
+	}
 
-	t.Run("retry_and_concurrent_capture",func(t *testing.T){
-		server,u:=testServer(t,pool)
-		input:=domain.CaptureInput{ClientEventID:domain.NewID(),Sender:"BANK",Message:"Debited INR 450 at CAFE",MessageReceivedAt:time.Now().Add(-time.Minute)}
-		headers:=map[string]string{"Idempotency-Key":input.ClientEventID}
-		first:=decodeResponse[domain.Capture](t,mustCall(t,server.URL,testToken,"POST","/v1/captures",input,headers,201))
-		retry:=mustCall(t,server.URL,testToken,"POST","/v1/captures",input,headers,201)
-		if second:=decodeResponse[domain.Capture](t,retry);second.ID!=first.ID || retry.Header.Get("Idempotent-Replay")!="true" {t.Fatal("capture retry created another event")}
-		input.Message="Debited INR 900 at CAFE"
-		mustCall(t,server.URL,testToken,"POST","/v1/captures",input,headers,409)
-		input.ClientEventID=domain.NewID();headers=map[string]string{"Idempotency-Key":input.ClientEventID}
-		results:=make(chan testResponse,8);failures:=make(chan error,8)
-		for range 8 {go func(){r,e:=call(server.URL,testToken,"POST","/v1/captures",input,headers);results<-r;failures<-e}()}
+	t.Run("retry_and_concurrent_capture", func(t *testing.T) {
+		server, u := testServer(t, pool)
+		input := domain.CaptureInput{ClientEventID: domain.NewID(), Sender: "BANK", Message: "Debited INR 450 at CAFE", MessageReceivedAt: time.Now().Add(-time.Minute)}
+		headers := map[string]string{"Idempotency-Key": input.ClientEventID}
+		first := decodeResponse[domain.Capture](t, mustCall(t, server.URL, testToken, "POST", "/v1/captures", input, headers, 201))
+		retry := mustCall(t, server.URL, testToken, "POST", "/v1/captures", input, headers, 201)
+		if second := decodeResponse[domain.Capture](t, retry); second.ID != first.ID || retry.Header.Get("Idempotent-Replay") != "true" {
+			t.Fatal("capture retry created another event")
+		}
+		input.Message = "Debited INR 900 at CAFE"
+		mustCall(t, server.URL, testToken, "POST", "/v1/captures", input, headers, 409)
+		input.ClientEventID = domain.NewID()
+		headers = map[string]string{"Idempotency-Key": input.ClientEventID}
+		results := make(chan testResponse, 8)
+		failures := make(chan error, 8)
+		for range 8 {
+			go func() {
+				r, e := call(server.URL, testToken, "POST", "/v1/captures", input, headers)
+				results <- r
+				failures <- e
+			}()
+		}
 		var id string
 		for range 8 {
-			r:=<-results;e:=<-failures
-			if e!=nil {t.Fatal(e)};if r.Status!=201 {t.Fatalf("concurrent capture: %d %s",r.Status,r.Body)}
-			c:=decodeResponse[domain.Capture](t,r)
-			if id=="" {id=c.ID};if id!=c.ID {t.Fatal("concurrent retries created multiple captures")}
+			r := <-results
+			e := <-failures
+			if e != nil {
+				t.Fatal(e)
+			}
+			if r.Status != 201 {
+				t.Fatalf("concurrent capture: %d %s", r.Status, r.Body)
+			}
+			c := decodeResponse[domain.Capture](t, r)
+			if id == "" {
+				id = c.ID
+			}
+			if id != c.ID {
+				t.Fatal("concurrent retries created multiple captures")
+			}
 		}
 		var count int
-		if err=pool.QueryRow(ctx,`SELECT count(*) FROM transactions WHERE user_id=$1`,u.ID).Scan(&count);err!=nil || count!=2 {t.Fatalf("got %d transactions; want 2: %v",count,err)}
-	})
-
-	t.Run("ownership_and_credential_scope",func(t *testing.T){
-		a,_:=testServer(t,pool);b,_:=testServer(t,pool)
-		cat:=decodeResponse[domain.Category](t,mustCall(t,a.URL,testToken,"POST","/v1/categories",map[string]string{"name":"Food","kind":"expense"},nil,201))
-		input:=domain.TransactionInput{CategoryID:&cat.ID,AmountMinor:45000,Currency:"INR",Kind:"expense",TransactionDate:"2026-12-05",ReviewStatus:"confirmed"}
-		created:=decodeResponse[domain.Transaction](t,mustCall(t,a.URL,testToken,"POST","/v1/transactions",input,map[string]string{"Idempotency-Key":domain.NewID()},201))
-		mustCall(t,b.URL,testToken,"GET","/v1/transactions/"+created.ID,nil,nil,404)
-		mustCall(t,b.URL,testToken,"POST","/v1/transactions",input,map[string]string{"Idempotency-Key":domain.NewID()},422)
-		response:=mustCall(t,a.URL,testToken,"POST","/v1/capture-credentials",map[string]any{"name":"iPhone","expires_in_days":30},nil,201)
-		credential:=decodeResponse[struct{Token string `json:"token"`;Credential store.Credential `json:"credential"`}](t,response)
-		mustCall(t,a.URL,credential.Token,"POST","/v1/capture-tests",nil,nil,200)
-		mustCall(t,a.URL,credential.Token,"GET","/v1/transactions",nil,nil,403)
-		mustCall(t,a.URL,credential.Token,"POST","/v1/capture-credentials",map[string]any{"name":"forbidden"},nil,403)
-		mustCall(t,a.URL,testToken,"DELETE","/v1/capture-credentials/"+credential.Credential.ID,nil,nil,204)
-		mustCall(t,a.URL,credential.Token,"POST","/v1/capture-tests",nil,nil,401)
-	})
-
-	t.Run("optimistic_edits_and_pagination",func(t *testing.T){
-		server,_:=testServer(t,pool)
-		input:=domain.TransactionInput{AmountMinor:45000,Currency:"INR",Kind:"expense",TransactionDate:"2026-12-05",ReviewStatus:"needs_review"}
-		first:=decodeResponse[domain.Transaction](t,mustCall(t,server.URL,testToken,"POST","/v1/transactions",input,map[string]string{"Idempotency-Key":domain.NewID()},201))
-		mustCall(t,server.URL,testToken,"POST","/v1/transactions",input,map[string]string{"Idempotency-Key":domain.NewID()},201)
-		page:=decodeResponse[store.TransactionPage](t,mustCall(t,server.URL,testToken,"GET","/v1/transactions?limit=1",nil,nil,200))
-		if len(page.Items)!=1 || page.NextCursor=="" {t.Fatal("missing pagination cursor")}
-		next:=decodeResponse[store.TransactionPage](t,mustCall(t,server.URL,testToken,"GET","/v1/transactions?limit=1&cursor="+page.NextCursor,nil,nil,200))
-		if len(next.Items)!=1 || next.Items[0].ID==page.Items[0].ID {t.Fatal("pagination skipped or repeated a row")}
-		path:="/v1/transactions/"+first.ID
-		mustCall(t,server.URL,testToken,"PUT",path,input,nil,428)
-		mustCall(t,server.URL,testToken,"PUT",path,input,map[string]string{"If-Match":"\"2\""},409)
-		input.Remarks="Updated on website"
-		updated:=decodeResponse[domain.Transaction](t,mustCall(t,server.URL,testToken,"PUT",path,input,map[string]string{"If-Match":"\"1\""},200))
-		if updated.Version!=2 {t.Fatal("edit did not increment version")}
-		mustCall(t,server.URL,testToken,"DELETE",path,nil,map[string]string{"If-Match":"\"1\""},409)
-		mustCall(t,server.URL,testToken,"DELETE",path,nil,map[string]string{"If-Match":"\"2\""},204)
-		mustCall(t,server.URL,testToken,"GET",path,nil,nil,404)
-	})
-
-	t.Run("financial_totals_and_budget_conflicts",func(t *testing.T){
-		server,_:=testServer(t,pool)
-		cat:=decodeResponse[domain.Category](t,mustCall(t,server.URL,testToken,"POST","/v1/categories",map[string]string{"name":"Food","kind":"expense"},nil,201))
-		for _,item:=range []struct{kind,status string;amount int64;category *string}{
-			{"expense","confirmed",45000,&cat.ID},{"refund","confirmed",5000,&cat.ID},
-			{"expense","needs_review",1000,nil},{"expense","excluded",90000,&cat.ID},
-			{"transfer","confirmed",200000,nil},{"income","confirmed",999999,nil},
-		} {
-			input:=domain.TransactionInput{AmountMinor:item.amount,Currency:"INR",Kind:item.kind,CategoryID:item.category,ReviewStatus:item.status,TransactionDate:"2026-12-05"}
-			mustCall(t,server.URL,testToken,"POST","/v1/transactions",input,map[string]string{"Idempotency-Key":domain.NewID()},201)
+		if err = pool.QueryRow(ctx, `SELECT count(*) FROM transactions WHERE user_id=$1`, u.ID).Scan(&count); err != nil || count != 2 {
+			t.Fatalf("got %d transactions; want 2: %v", count, err)
 		}
-		path:="/v1/budgets/2026-12/"+cat.ID
-		mustCall(t,server.URL,testToken,"PUT",path,map[string]any{"limit_minor":"100000","expected_version":0},nil,200)
-		mustCall(t,server.URL,testToken,"PUT",path,map[string]any{"limit_minor":"90000","expected_version":0},nil,409)
-		d:=decodeResponse[domain.Dashboard](t,mustCall(t,server.URL,testToken,"GET","/v1/dashboard?month=2026-12",nil,nil,200))
-		if d.NetSpendingMinor!="41000" || d.RemainingMinor!="59000" || d.NeedsReview!=1 {t.Fatalf("incorrect report: %+v",d)}
-		if len(d.Categories)!=2 {t.Fatal("missing category totals")}
-		mustCall(t,server.URL,testToken,"PUT",path,map[string]any{"limit_minor":"120000","expected_version":1},nil,200)
-		mustCall(t,server.URL,testToken,"PUT",path,map[string]any{"limit_minor":"130000","expected_version":1},nil,409)
 	})
 
-	t.Run("expired_capture_access",func(t *testing.T){
-		server,u:=testServer(t,pool)
-		if _,err=pool.Exec(ctx,`UPDATE subscriptions SET period_end=now()-interval '1 second' WHERE user_id=$1`,u.ID);err!=nil {t.Fatal(err)}
-		mustCall(t,server.URL,testToken,"POST","/v1/capture-tests",nil,nil,403)
-		mustCall(t,server.URL,testToken,"POST","/v1/capture-credentials",map[string]string{"name":"iPhone"},nil,403)
-		mustCall(t,server.URL,testToken,"GET","/v1/transactions",nil,nil,200)
+	t.Run("capture_remarks_remain_in_review_and_are_scoped", func(t *testing.T) {
+		server, _ := testServer(t, pool)
+		issue := func(name string) string {
+			return decodeResponse[struct {
+				Token string `json:"token"`
+			}](t, mustCall(t, server.URL, testToken, "POST", "/v1/capture-credentials", map[string]any{"name": name, "expires_in_days": 30}, nil, 201)).Token
+		}
+		key, other := issue("phone"), issue("other device")
+		submit := func() domain.Capture {
+			input := domain.CaptureInput{ClientEventID: domain.NewID(), Sender: "BANK", Message: "Debited INR 100 at CAFE", MessageReceivedAt: time.Now().Add(-time.Minute)}
+			return decodeResponse[domain.Capture](t, mustCall(t, server.URL, key, "POST", "/v1/captures", input, map[string]string{"Idempotency-Key": input.ClientEventID}, 201))
+		}
+		chosen, skipped := submit(), submit()
+		path := "/v1/captures/" + chosen.ID + "/remarks"
+		mustCall(t, server.URL, other, "POST", path, map[string]string{"remarks": "forbidden"}, nil, 404)
+		mustCall(t, server.URL, key, "GET", "/v1/transactions", nil, nil, 403)
+		mustCall(t, server.URL, key, "POST", path, map[string]string{"remarks": "Lunch"}, nil, 200)
+		mustCall(t, server.URL, key, "POST", path, map[string]string{"remarks": "Lunch"}, nil, 200)
+		mustCall(t, server.URL, key, "POST", path, map[string]string{"remarks": "different"}, nil, 409)
+		result := decodeResponse[domain.Transaction](t, mustCall(t, server.URL, testToken, "GET", "/v1/transactions/"+*chosen.TransactionID, nil, nil, 200))
+		if result.ReviewStatus != "needs_review" || result.Remarks != "Lunch" {
+			t.Fatal("remarks were not stored in review")
+		}
+		pending := decodeResponse[domain.Transaction](t, mustCall(t, server.URL, testToken, "GET", "/v1/transactions/"+*skipped.TransactionID, nil, nil, 200))
+		if pending.ReviewStatus != "needs_review" || pending.Remarks != "" {
+			t.Fatal("skipped capture did not remain in review")
+		}
+	})
+
+	t.Run("ownership_and_credential_scope", func(t *testing.T) {
+		a, _ := testServer(t, pool)
+		b, _ := testServer(t, pool)
+		cat := decodeResponse[domain.Category](t, mustCall(t, a.URL, testToken, "POST", "/v1/categories", map[string]string{"name": "Food", "kind": "expense"}, nil, 201))
+		input := domain.TransactionInput{CategoryID: &cat.ID, AmountMinor: 45000, Currency: "INR", Kind: "expense", TransactionDate: "2026-12-05", ReviewStatus: "confirmed"}
+		created := decodeResponse[domain.Transaction](t, mustCall(t, a.URL, testToken, "POST", "/v1/transactions", input, map[string]string{"Idempotency-Key": domain.NewID()}, 201))
+		mustCall(t, b.URL, testToken, "GET", "/v1/transactions/"+created.ID, nil, nil, 404)
+		mustCall(t, b.URL, testToken, "POST", "/v1/transactions", input, map[string]string{"Idempotency-Key": domain.NewID()}, 422)
+		response := mustCall(t, a.URL, testToken, "POST", "/v1/capture-credentials", map[string]any{"name": "iPhone", "expires_in_days": 30}, nil, 201)
+		credential := decodeResponse[struct {
+			Token      string           `json:"token"`
+			Credential store.Credential `json:"credential"`
+		}](t, response)
+		mustCall(t, a.URL, credential.Token, "POST", "/v1/capture-tests", nil, nil, 200)
+		mustCall(t, a.URL, credential.Token, "GET", "/v1/transactions", nil, nil, 403)
+		mustCall(t, a.URL, credential.Token, "POST", "/v1/capture-credentials", map[string]any{"name": "forbidden"}, nil, 403)
+		mustCall(t, a.URL, testToken, "DELETE", "/v1/capture-credentials/"+credential.Credential.ID, nil, nil, 204)
+		mustCall(t, a.URL, credential.Token, "POST", "/v1/capture-tests", nil, nil, 401)
+	})
+
+	t.Run("optimistic_edits_and_pagination", func(t *testing.T) {
+		server, _ := testServer(t, pool)
+		input := domain.TransactionInput{AmountMinor: 45000, Currency: "INR", Kind: "expense", TransactionDate: "2026-12-05", ReviewStatus: "needs_review"}
+		first := decodeResponse[domain.Transaction](t, mustCall(t, server.URL, testToken, "POST", "/v1/transactions", input, map[string]string{"Idempotency-Key": domain.NewID()}, 201))
+		mustCall(t, server.URL, testToken, "POST", "/v1/transactions", input, map[string]string{"Idempotency-Key": domain.NewID()}, 201)
+		page := decodeResponse[store.TransactionPage](t, mustCall(t, server.URL, testToken, "GET", "/v1/transactions?limit=1", nil, nil, 200))
+		if len(page.Items) != 1 || page.NextCursor == "" {
+			t.Fatal("missing pagination cursor")
+		}
+		next := decodeResponse[store.TransactionPage](t, mustCall(t, server.URL, testToken, "GET", "/v1/transactions?limit=1&cursor="+page.NextCursor, nil, nil, 200))
+		if len(next.Items) != 1 || next.Items[0].ID == page.Items[0].ID {
+			t.Fatal("pagination skipped or repeated a row")
+		}
+		path := "/v1/transactions/" + first.ID
+		mustCall(t, server.URL, testToken, "PUT", path, input, nil, 428)
+		mustCall(t, server.URL, testToken, "PUT", path, input, map[string]string{"If-Match": "\"2\""}, 409)
+		input.Remarks = "Updated on website"
+		updated := decodeResponse[domain.Transaction](t, mustCall(t, server.URL, testToken, "PUT", path, input, map[string]string{"If-Match": "\"1\""}, 200))
+		if updated.Version != 2 {
+			t.Fatal("edit did not increment version")
+		}
+		mustCall(t, server.URL, testToken, "DELETE", path, nil, map[string]string{"If-Match": "\"1\""}, 409)
+		mustCall(t, server.URL, testToken, "DELETE", path, nil, map[string]string{"If-Match": "\"2\""}, 204)
+		mustCall(t, server.URL, testToken, "GET", path, nil, nil, 404)
+	})
+
+	t.Run("financial_totals_and_budget_conflicts", func(t *testing.T) {
+		server, _ := testServer(t, pool)
+		cat := decodeResponse[domain.Category](t, mustCall(t, server.URL, testToken, "POST", "/v1/categories", map[string]string{"name": "Food", "kind": "expense"}, nil, 201))
+		for _, item := range []struct {
+			kind, status string
+			amount       int64
+			category     *string
+		}{
+			{"expense", "confirmed", 45000, &cat.ID}, {"refund", "confirmed", 5000, &cat.ID},
+			{"expense", "needs_review", 1000, nil}, {"expense", "excluded", 90000, &cat.ID},
+			{"transfer", "confirmed", 200000, nil}, {"income", "confirmed", 999999, nil},
+		} {
+			input := domain.TransactionInput{AmountMinor: item.amount, Currency: "INR", Kind: item.kind, CategoryID: item.category, ReviewStatus: item.status, TransactionDate: "2026-12-05"}
+			mustCall(t, server.URL, testToken, "POST", "/v1/transactions", input, map[string]string{"Idempotency-Key": domain.NewID()}, 201)
+		}
+		path := "/v1/budgets/2026-12/" + cat.ID
+		mustCall(t, server.URL, testToken, "PUT", path, map[string]any{"limit_minor": "100000", "expected_version": 0}, nil, 200)
+		mustCall(t, server.URL, testToken, "PUT", path, map[string]any{"limit_minor": "90000", "expected_version": 0}, nil, 409)
+		d := decodeResponse[domain.Dashboard](t, mustCall(t, server.URL, testToken, "GET", "/v1/dashboard?month=2026-12", nil, nil, 200))
+		if d.NetSpendingMinor != "41000" || d.RemainingMinor != "59000" || d.NeedsReview != 1 {
+			t.Fatalf("incorrect report: %+v", d)
+		}
+		if len(d.Categories) != 2 {
+			t.Fatal("missing category totals")
+		}
+		mustCall(t, server.URL, testToken, "PUT", path, map[string]any{"limit_minor": "120000", "expected_version": 1}, nil, 200)
+		mustCall(t, server.URL, testToken, "PUT", path, map[string]any{"limit_minor": "130000", "expected_version": 1}, nil, 409)
+	})
+
+	t.Run("expired_capture_access", func(t *testing.T) {
+		server, u := testServer(t, pool)
+		if _, err = pool.Exec(ctx, `UPDATE subscriptions SET period_end=now()-interval '1 second' WHERE user_id=$1`, u.ID); err != nil {
+			t.Fatal(err)
+		}
+		mustCall(t, server.URL, testToken, "POST", "/v1/capture-tests", nil, nil, 403)
+		mustCall(t, server.URL, testToken, "POST", "/v1/capture-credentials", map[string]string{"name": "iPhone"}, nil, 403)
+		mustCall(t, server.URL, testToken, "GET", "/v1/transactions", nil, nil, 200)
 	})
 }

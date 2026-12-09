@@ -154,7 +154,7 @@ export class ApiClient {
 
   async load(month: string): Promise<WorkspaceData> {
     const [profile, categoryData, accountData, credentials, budgets, captureData] = await Promise.all([
-      this.request<{ user: { display_name: string; timezone: string }; capabilities: { automatic_capture: boolean } }>('/v1/me'),
+      this.request<{ user: { display_name: string; email?: string; timezone: string }; capabilities: { automatic_capture: boolean } }>('/v1/me'),
       this.request<{ items: Category[] }>('/v1/categories'),
       this.request<{ items: RecordJSON[] }>('/v1/accounts'),
       this.listCredentials(), this.budgets(month),
@@ -171,7 +171,7 @@ export class ApiClient {
       if (pages >= 200 && cursor) throw new Error('This workspace is too large to load in one view. Date-limited loading is required before displaying totals.');
     } while (cursor);
     const accounts: Account[] = accountData.items.map((item) => ({ id: String(item.id), name: String(item.name), kind: item.kind as Account['kind'], maskedReference: String(item.masked_reference ?? '') }));
-    return { transactions, categories: categoryData.items, accounts, budgets, credentials, captures: captureData.items.map((item) => ({ id: String(item.id), status: item.status as 'linked' | 'needs_input' | 'ignored', reason: String(item.reason ?? ''), receivedAt: String(item.received_at) })), profile: { name: profile.user.display_name, timezone: profile.user.timezone, captureEnabled: profile.capabilities.automatic_capture } };
+    return { transactions, categories: categoryData.items, accounts, budgets, credentials, captures: captureData.items.map((item) => ({ id: String(item.id), status: item.status as 'linked' | 'needs_input' | 'ignored', reason: String(item.reason ?? ''), receivedAt: String(item.received_at) })), profile: { name: profile.user.display_name, email: profile.user.email, timezone: profile.user.timezone, captureEnabled: profile.capabilities.automatic_capture } };
   }
 
   async setDisplayName(name: string): Promise<string> {

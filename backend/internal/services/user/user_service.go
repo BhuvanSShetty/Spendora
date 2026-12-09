@@ -16,7 +16,7 @@ type UserRepository interface {
 	CanCapture(context.Context, string) (bool, error)
 }
 
-type UserService struct { repository UserRepository }
+type UserService struct { repository UserRepository; localCapture bool }
 
 func NewUsers(repository UserRepository) *UserService {
 	return &UserService{repository: repository}
@@ -27,9 +27,12 @@ func (s *UserService) Identity(ctx context.Context, issuer, subject string) (dom
 	return s.repository.Identity(ctx, issuer, subject)
 }
 
+func (s *UserService) EnableLocalCapture() { s.localCapture = true }
+
 func (s *UserService) Profile(ctx context.Context, userID string) (domain.User, bool, error) {
 	u, err := s.repository.User(ctx, userID)
 	if err != nil { return u, false, err }
+	if s.localCapture { return u, true, nil }
 	allowed, err := s.repository.CanCapture(ctx, userID)
 	return u, allowed, err
 }

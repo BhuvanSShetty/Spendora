@@ -20,7 +20,7 @@ func (s *Repository) Identity(ctx context.Context, issuer, subject string) (doma
 
 func (s *Repository) User(ctx context.Context, id string) (domain.User, error) {
 	var u domain.User
-	err := s.Pool.QueryRow(ctx, `SELECT id::text,display_name,timezone FROM users WHERE id=$1`, id).Scan(&u.ID, &u.DisplayName, &u.Timezone)
+	err := s.Pool.QueryRow(ctx, `SELECT id::text,display_name,timezone,COALESCE((SELECT email FROM local_sign_in WHERE user_id=users.id), '') FROM users WHERE id=$1`, id).Scan(&u.ID, &u.DisplayName, &u.Timezone, &u.Email)
 	return u, shared.Translate(err)
 }
 

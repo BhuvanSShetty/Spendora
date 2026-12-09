@@ -5,12 +5,13 @@ import (
 	service "expensetracker/internal/services/capture"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"expensetracker/internal/domain"
 )
 
 type Controller struct {
-	service *service.CaptureService
+	service   *service.CaptureService
 	responses *httpx.Responder
 }
 
@@ -80,4 +81,30 @@ func (h *Controller) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, c)
+}
+
+// AddRemarks changes only the captured transaction's remarks. It does not
+// confirm the transaction or disclose its contents to the capture key.
+func (h *Controller) AddRemarks(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.PathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input struct {
+		Remarks string `json:"remarks"`
+	}
+	if !httpx.Decode(w, r, &input) {
+		return
+	}
+	input.Remarks = strings.TrimSpace(input.Remarks)
+	if utf8.RuneCountInString(input.Remarks) > 2000 {
+		httpx.Error(w, 422, "invalid_remarks", "Remarks must be at most 2000 characters.")
+		return
+	}
+	p := httpx.Actor(r)
+	if err := h.service.AddRemarks(r.Context(), p.UserID, p.CredentialID, id, input.Remarks); err != nil {
+		h.responses.Fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, map[string]string{"status": "needs_review"})
 }

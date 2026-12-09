@@ -3,7 +3,7 @@
 All `/v1` routes require `Authorization: Bearer TOKEN`. Local mode uses the configured
 development token. Production accepts a valid RS256 JWT access token with the configured
 issuer/resource audience. Shortcut tokens start with `et_capture_` and have write-only
-capture access; they cannot read expenses or create additional credentials.
+capture access; they cannot read expenses or create additional credentials. They may add remarks only to their own still-pending captures.
 
 The implementation uses bearer authentication only. Website cookie sessions, signup,
 and provider redirects are not implemented in this version.
@@ -21,6 +21,7 @@ and provider redirects are not implemented in this version.
 | DELETE | `/v1/capture-credentials/{id}` | Revoke a key |
 | POST | `/v1/capture-tests` | Test authentication and capture entitlement |
 | POST | `/v1/captures` | Persist and parse a capture; access required |
+| POST | `/v1/captures/{id}/remarks` | Add optional remarks to a pending capture created by the same capture key |
 | GET | `/v1/captures` | Most recent 100 capture summaries; full user token only |
 | GET | `/v1/captures/{id}` | Capture summary; full user token only |
 | GET / POST | `/v1/transactions` | Cursor list / idempotent manual creation |
@@ -134,6 +135,15 @@ with another payload/operation returns 409. Concurrent retries are serialized.
 Separately generated alerts for the same payment still need explicit future matching;
 never merge solely on amount/date. Maximum request size is 16 KiB; message is at most
 8192 bytes. Raw source payloads are encrypted and are not returned by these APIs.
+
+## Capture remarks
+
+After a capture returns `status: linked`, the same capture key may call
+`POST /v1/captures/{id}/remarks` with `{"remarks":"Lunch"}`. The expense
+remains `needs_review`. An empty remark leaves it unchanged. Retrying the same
+remark is safe; a different existing remark or an already reviewed expense
+returns a conflict so that a later edit is not overwritten. A different key
+cannot add remarks, even when it belongs to the same user.
 
 ## Budget
 
