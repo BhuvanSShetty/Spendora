@@ -36,14 +36,15 @@ export function ReviewPage() {
 
 function ReviewCard({ transaction, onLater }: { transaction: Transaction; onLater: () => void }) {
   const { data, confirmTransaction, saveTransaction, notify } = useWorkspace();
+  const [kind, setKind] = useState(transaction.kind);
   const [categoryId, setCategoryId] = useState(transaction.categoryId ?? '');
   const [remarks, setRemarks] = useState(transaction.remarks);
   const [saving, setSaving] = useState(false);
   const category = data.categories.find((item) => item.id === categoryId);
-  const categories = data.categories.filter((item) => item.kind === (transaction.kind === 'income' ? 'income' : 'expense'));
+  const categories = data.categories.filter((item) => item.kind === (kind === 'income' ? 'income' : 'expense'));
   async function confirm() {
     setSaving(true);
-    try { await confirmTransaction(transaction, categoryId, remarks); }
+    try { await confirmTransaction(transaction, categoryId, remarks, kind); }
     catch (error) { notify('Could not confirm transaction', (error as Error).message, 'error'); }
     finally { setSaving(false); }
   }
@@ -53,7 +54,7 @@ function ReviewCard({ transaction, onLater }: { transaction: Transaction; onLate
     catch (error) { notify('Could not exclude transaction', (error as Error).message, 'error'); }
     finally { setSaving(false); }
   }
-  return <article className="card review-card"><div className="review-card-top"><CategoryIcon category={category} /><span>{shortDate(transaction.date)}</span><Badge tone="amber">To review</Badge></div><h2>{transaction.merchant || 'Transaction'}</h2><div className="review-amount">{formatMoney(transaction.amountMinor)}</div><p className="review-account">{data.accounts.find((item) => item.id === transaction.accountId)?.name ?? 'Account not specified'} · {transaction.kind}</p><label>Category<select value={categoryId} disabled={transaction.kind === 'transfer'} onChange={(event) => setCategoryId(event.target.value)}><option value="">{transaction.kind === 'transfer' ? 'Not needed for transfers' : 'Choose a category'}</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{!categories.length && transaction.kind !== 'transfer' && <p className="form-note"><a className="text-button" href="/settings">Add categories in Settings</a> to finish this review.</p>}<label>Remarks <span className="optional">optional</span><input placeholder="What was it for?" value={remarks} maxLength={2000} onChange={(event) => setRemarks(event.target.value)} /></label><div className="review-card-actions"><button className="button button-primary" onClick={confirm} disabled={saving || !categoryId && transaction.kind !== 'transfer'}>{saving ? <Loader2 size={16} className="spin" /> : <Check size={16} />}Confirm</button><button className="button button-secondary" onClick={onLater} disabled={saving}><Clock3 size={16} />Later</button></div><button className="text-button subtle" onClick={exclude} disabled={saving}>Exclude from spending</button></article>;
+  return <article className="card review-card"><div className="review-card-top"><CategoryIcon category={category} /><span>{shortDate(transaction.date)}</span><Badge tone="amber">To review</Badge></div><h2>{transaction.merchant || 'Transaction'}</h2><div className="review-amount">{formatMoney(transaction.amountMinor)}</div><p className="review-account">{data.accounts.find((item) => item.id === transaction.accountId)?.name ?? 'Account not specified'} · {kind}</p>{(transaction.kind === 'income' || transaction.kind === 'refund') && <label>Money received as<select value={kind} disabled={saving} onChange={(event) => { setKind(event.target.value as 'income' | 'refund'); setCategoryId(''); }}><option value="income">Income</option><option value="refund">Refund</option></select></label>}<label>{kind === 'refund' ? 'Expense category to refund' : 'Category'}<select value={categoryId} disabled={kind === 'transfer' || saving} onChange={(event) => setCategoryId(event.target.value)}><option value="">{kind === 'transfer' ? 'Not needed for transfers' : 'Choose a category'}</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{kind === 'refund' && <p className="form-note">Once confirmed, this reduces the chosen category’s spending in the month of this refund.</p>}{!categories.length && kind !== 'transfer' && <p className="form-note"><a className="text-button" href="/settings">Add categories in Settings</a> to finish this review.</p>}<label>Remarks <span className="optional">optional</span><input placeholder="What was it for?" value={remarks} maxLength={2000} onChange={(event) => setRemarks(event.target.value)} /></label><div className="review-card-actions"><button className="button button-primary" onClick={confirm} disabled={saving || !categoryId && kind !== 'transfer'}>{saving ? <Loader2 size={16} className="spin" /> : <Check size={16} />}Confirm</button><button className="button button-secondary" onClick={onLater} disabled={saving}><Clock3 size={16} />Later</button></div><button className="text-button subtle" onClick={exclude} disabled={saving}>Exclude from spending</button></article>;
 }
 
 const captureReasons: Record<string, string> = {

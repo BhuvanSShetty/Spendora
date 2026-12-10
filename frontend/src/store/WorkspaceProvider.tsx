@@ -41,7 +41,7 @@ interface WorkspaceContextValue {
   setDisplayName: (name: string) => Promise<void>;
   saveTransaction: (draft: TransactionDraft, existing?: Transaction) => Promise<void>;
   deleteTransaction: (transaction: Transaction) => Promise<void>;
-  confirmTransaction: (transaction: Transaction, categoryId: string, remarks: string) => Promise<void>;
+  confirmTransaction: (transaction: Transaction, categoryId: string, remarks: string, kind?: Transaction['kind']) => Promise<void>;
   saveBudget: (categoryId: string, limitMinor: number) => Promise<void>;
   copyBudgets: (sourceMonth: string, replace: boolean) => Promise<BudgetCopyResult>;
   createCategory: (input: Omit<Category, 'id'>) => Promise<void>;
@@ -239,8 +239,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     notify('Transaction removed');
   }
 
-  async function confirmTransaction(transaction: Transaction, categoryId: string, remarks: string) {
-    await saveTransaction({ ...transaction, categoryId: categoryId || null, remarks, reviewStatus: 'confirmed' }, transaction);
+  async function confirmTransaction(transaction: Transaction, categoryId: string, remarks: string, kind: Transaction['kind'] = transaction.kind) {
+    await saveTransaction({ ...transaction, kind, categoryId: categoryId || null, remarks, reviewStatus: 'confirmed' }, transaction);
   }
 
   async function saveBudget(categoryId: string, limitMinor: number) {

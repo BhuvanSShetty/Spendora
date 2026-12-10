@@ -24,6 +24,7 @@ func (s *Repository) Dashboard(ctx context.Context, userID, month string) (domai
                COALESCE(sum(amount_minor) FILTER (WHERE kind='refund'),0) AS refunds
         FROM transactions WHERE user_id=$1 AND transaction_date >= $2::date AND transaction_date < $3::date
           AND deleted_at IS NULL AND review_status<>'excluded' AND posting_status='posted'
+          AND NOT (kind IN ('income','refund') AND review_status='needs_review')
     ), limits AS (SELECT COALESCE(sum(limit_minor),0) AS budget FROM budgets WHERE user_id=$1 AND month=$2::date)
     SELECT expenses::text,refunds::text,(expenses-refunds)::text,budget::text,(budget-expenses+refunds)::text,
         (SELECT count(*) FROM transactions WHERE user_id=$1 AND transaction_date >= $2::date AND transaction_date < $3::date
@@ -37,6 +38,7 @@ func (s *Repository) Dashboard(ctx context.Context, userID, month string) (domai
         FROM transactions t LEFT JOIN categories c ON c.user_id=t.user_id AND c.id=t.category_id
         WHERE t.user_id=$1 AND t.transaction_date >= $2::date AND t.transaction_date < $3::date
           AND t.deleted_at IS NULL AND t.review_status<>'excluded' AND t.posting_status='posted' AND t.kind IN ('expense','refund')
+          AND NOT (t.kind IN ('income','refund') AND t.review_status='needs_review')
         GROUP BY t.category_id,c.name ORDER BY sum(CASE WHEN t.kind='refund' THEN -t.amount_minor ELSE t.amount_minor END) DESC`, userID, from, to)
 	if err != nil { return d, err }
 	for rows.Next() {

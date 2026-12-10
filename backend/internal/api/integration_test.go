@@ -331,27 +331,37 @@ func TestPostgreSQLAPI(t *testing.T) {
 	t.Run("financial_totals_and_budget_conflicts", func(t *testing.T) {
 		server, _ := testServer(t, pool)
 		cat := decodeResponse[domain.Category](t, mustCall(t, server.URL, testToken, "POST", "/v1/categories", map[string]string{"name": "Food", "kind": "expense"}, nil, 201))
+		var pendingRefund domain.Transaction
 		for _, item := range []struct {
 			kind, status string
 			amount       int64
 			category     *string
 		}{
-			{"expense", "confirmed", 45000, &cat.ID}, {"refund", "confirmed", 5000, &cat.ID},
-			{"expense", "needs_review", 1000, nil}, {"expense", "excluded", 90000, &cat.ID},
+			{"expense", "confirmed", 45000, &cat.ID}, {"refund", "confirmed", 5000, &cat.ID}, {"refund", "needs_review", 15000, &cat.ID},
+			{"expense", "needs_review", 1000, nil}, {"income", "needs_review", 75000, nil}, {"expense", "excluded", 90000, &cat.ID},
 			{"transfer", "confirmed", 200000, nil}, {"income", "confirmed", 999999, nil},
 		} {
 			input := domain.TransactionInput{AmountMinor: item.amount, Currency: "INR", Kind: item.kind, CategoryID: item.category, ReviewStatus: item.status, TransactionDate: "2026-12-05"}
-			mustCall(t, server.URL, testToken, "POST", "/v1/transactions", input, map[string]string{"Idempotency-Key": domain.NewID()}, 201)
+			created := decodeResponse[domain.Transaction](t, mustCall(t, server.URL, testToken, "POST", "/v1/transactions", input, map[string]string{"Idempotency-Key": domain.NewID()}, 201))
+			if item.kind == "refund" && item.status == "needs_review" {
+				pendingRefund = created
+			}
 		}
 		path := "/v1/budgets/2026-12/" + cat.ID
 		mustCall(t, server.URL, testToken, "PUT", path, map[string]any{"limit_minor": "100000", "expected_version": 0}, nil, 200)
 		mustCall(t, server.URL, testToken, "PUT", path, map[string]any{"limit_minor": "90000", "expected_version": 0}, nil, 409)
 		d := decodeResponse[domain.Dashboard](t, mustCall(t, server.URL, testToken, "GET", "/v1/dashboard?month=2026-12", nil, nil, 200))
-		if d.NetSpendingMinor != "41000" || d.RemainingMinor != "59000" || d.NeedsReview != 1 {
+		if d.NetSpendingMinor != "41000" || d.RemainingMinor != "59000" || d.NeedsReview != 3 {
 			t.Fatalf("incorrect report: %+v", d)
 		}
 		if len(d.Categories) != 2 {
 			t.Fatal("missing category totals")
+		}
+		pendingRefund.TransactionInput.ReviewStatus = "confirmed"
+		mustCall(t, server.URL, testToken, "PUT", "/v1/transactions/"+pendingRefund.ID, pendingRefund.TransactionInput, map[string]string{"If-Match": "\"1\""}, 200)
+		confirmed := decodeResponse[domain.Dashboard](t, mustCall(t, server.URL, testToken, "GET", "/v1/dashboard?month=2026-12", nil, nil, 200))
+		if confirmed.NetSpendingMinor != "26000" || confirmed.RemainingMinor != "74000" || confirmed.NeedsReview != 2 {
+			t.Fatalf("confirmed refund not reflected: %+v", confirmed)
 		}
 		mustCall(t, server.URL, testToken, "PUT", path, map[string]any{"limit_minor": "120000", "expected_version": 1}, nil, 200)
 		mustCall(t, server.URL, testToken, "PUT", path, map[string]any{"limit_minor": "130000", "expected_version": 1}, nil, 409)

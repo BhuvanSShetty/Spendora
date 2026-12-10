@@ -3,7 +3,7 @@ import { daysInMonth, localToday, relativeMonth } from './dates';
 import { sumMoney } from './money';
 
 export function isCounted(transaction: Transaction): boolean {
-  return transaction.reviewStatus !== 'excluded' && transaction.postingStatus === 'posted';
+  return transaction.reviewStatus !== 'excluded' && transaction.postingStatus === 'posted' && !(['income', 'refund'].includes(transaction.kind) && transaction.reviewStatus === 'needs_review');
 }
 
 export function expenseImpact(transaction: Transaction): number {
@@ -50,6 +50,14 @@ export function breakdown(transactions: Transaction[], categories: Category[]) {
     map.set(id, current);
   }
   return [...map.values()].sort((a, b) => a.amountMinor === b.amountMinor ? a.name.localeCompare(b.name) : a.amountMinor > b.amountMinor ? -1 : 1);
+}
+
+/** Pie slices cannot represent negative values; keep those credits visible separately. */
+export function categorySpending(transactions: Transaction[], categories: Category[]) {
+  const groups = breakdown(transactions, categories);
+  const positive = groups.filter((group) => group.amountMinor > 0n);
+  const credits = groups.filter((group) => group.amountMinor < 0n);
+  return { groups, positive, credits, net: totals(transactions).net, positiveTotal: positive.reduce((sum, group) => sum + group.amountMinor, 0n) };
 }
 
 export function trend(transactions: Transaction[], month: string, granularity: 'daily' | 'weekly' | 'monthly') {

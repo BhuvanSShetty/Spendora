@@ -37,7 +37,7 @@
 
 Spendora brings transactions, category budgets, spending trends, and loans into one workspace. Add expenses manually, review captured transaction messages, and see how your spending changes over time.
 
-Amounts are stored as integer paise. Spending calculations subtract refunds and exclude income, transfers, unposted transactions, and excluded records. Loans and repayments are tracked separately from spending and budgets.
+Amounts are stored as integer paise. Spending calculations subtract confirmed refunds from their chosen expense category and exclude income, transfers, unposted transactions, and excluded records. Income and refunds awaiting review are not counted in financial calculations. Refunds apply in their transaction month; they are not linked to an individual purchase. Loans and repayments are tracked separately from spending and budgets.
 
 ## Features
 

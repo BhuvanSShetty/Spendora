@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Transaction } from '../types';
-import { allTimeTrend, breakdown, budgetRows, monthTransactions, totals, trend } from './analytics';
+import { allTimeTrend, breakdown, budgetRows, categorySpending, isCounted, monthTransactions, totals, trend } from './analytics';
 import { formatMoney, parseMoney, sumMoney } from './money';
 import { relativeMonth, validDate } from './dates';
 import { buildTransactionsCSV } from './export';
@@ -46,6 +46,47 @@ describe('spending and budgets', () => {
     expect(groups.find((item) => item.id === 'food')?.amountMinor).toBe(8500n);
     expect(groups.find((item) => item.id === 'uncategorised')?.amountMinor).toBe(2000n);
     expect(groups.reduce((sum, item) => sum + item.amountMinor, 0n)).toBe(totals(transactions).net);
+  });
+
+  it('deducts a refund from its selected category and budget', () => {
+    const spending = [expense({ amountMinor: 200000 }), expense({ kind: 'refund', amountMinor: 150000 })];
+    expect(totals(spending).net).toBe(50000n);
+    expect(breakdown(spending, [food])[0].amountMinor).toBe(50000n);
+    expect(categorySpending(spending, [food]).positiveTotal).toBe(50000n);
+    const [row] = budgetRows(spending, [food], [{ categoryId: 'food', month: '2026-11', limitMinor: 300000, version: 1 }], '2026-11');
+    expect(row.actualMinor).toBe(50000n);
+    expect(row.remainingMinor).toBe(250000n);
+  });
+
+  it('does not count income or refunds until reviewed', () => {
+    for (const kind of ['income', 'refund'] as const) {
+      expect(isCounted(expense({ kind, reviewStatus: 'needs_review' }))).toBe(false);
+      expect(isCounted(expense({ kind, reviewStatus: 'confirmed' }))).toBe(true);
+    }
+    expect(isCounted(expense({ kind: 'expense', reviewStatus: 'needs_review' }))).toBe(true);
+  });
+
+  it('does not reduce spending for a refund awaiting review', () => {
+    const pending = expense({ kind: 'refund', amountMinor: 150000, reviewStatus: 'needs_review' });
+    const spending = [expense({ amountMinor: 200000 }), pending];
+    expect(totals(spending).net).toBe(200000n);
+    expect(categorySpending(spending, [food]).positiveTotal).toBe(200000n);
+    expect(totals([spending[0], { ...pending, reviewStatus: 'confirmed' }]).net).toBe(50000n);
+  });
+
+  it('shows net refunds separately when a category is negative', () => {
+    const shopping: Category = { id: 'shop', name: 'Shopping', kind: 'expense', color: '#abcdef' };
+    const result = categorySpending([expense({ amountMinor: 200000 }), expense({ kind: 'refund', categoryId: 'shop', amountMinor: 150000 })], [food, shopping]);
+    expect(result.positiveTotal).toBe(200000n);
+    expect(result.credits[0]).toMatchObject({ id: 'shop', amountMinor: -150000n });
+    expect(result.net).toBe(50000n);
+  });
+
+  it('applies a refund to its own transaction month', () => {
+    const spending = [expense({ amountMinor: 200000 }), expense({ kind: 'refund', date: '2026-12-01', amountMinor: 150000 })];
+    expect(totals(monthTransactions(spending, '2026-11')).net).toBe(200000n);
+    expect(totals(monthTransactions(spending, '2026-12')).net).toBe(-150000n);
+    expect(totals(spending).net).toBe(50000n);
   });
 
   it('uses only the selected calendar month and its versioned budget', () => {

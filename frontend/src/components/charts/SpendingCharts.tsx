@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { Category, Transaction } from '../../types';
-import { allTimeTrend, breakdown, totals, trend } from '../../lib/analytics';
+import { allTimeTrend, breakdown, categorySpending, totals, trend } from '../../lib/analytics';
 import { chartMoney, formatMoney } from '../../lib/money';
 import { CardHeading, EmptyState } from '../ui/Shared';
 import { displayColor } from '../ui/CategoryIcon';
@@ -46,14 +46,19 @@ export function SpendingTrend({ transactions, month, large = false, allTime = fa
 }
 
 export function CategoryBreakdown({ transactions, categories, allTime = false, rangeControl, rangeDescription }: { transactions: Transaction[]; categories: Category[]; allTime?: boolean; rangeControl?: ReactNode; rangeDescription?: string }) {
-  const groups = breakdown(transactions.filter((item) => item.kind === 'expense'), categories);
-  const total = totals(transactions).expenses;
-  const slices = groups.slice(0, 4).map((group) => ({ ...group, value: Number(group.amountMinor) / 100 }));
-  if (groups.length > 4) {
-    const remaining = groups.slice(4).reduce((sum, group) => sum + group.amountMinor, 0n);
+  const { groups, positive, credits, net, positiveTotal } = categorySpending(transactions, categories);
+  const slices = positive.slice(0, 4).map((group) => ({ ...group, value: Number(group.amountMinor) / 100 }));
+  if (positive.length > 4) {
+    const remaining = positive.slice(4).reduce((sum, group) => sum + group.amountMinor, 0n);
     slices.push({ id: 'remaining', name: 'Other categories', color: '#888888', amountMinor: remaining, count: 0, value: Number(remaining) / 100 });
   }
-  return <section className="card breakdown-card"><CardHeading title="Expense breakdown" description={rangeDescription ?? (allTime ? 'Where your money went across all recorded activity.' : 'Where your money went in the selected month.')} action={rangeControl} />{!slices.length ? <EmptyState title="Your picture starts here" description="Add an expense to see your category breakdown." /> : <><div className="donut-canvas" role="img" aria-label="Expense distribution by category"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={slices} dataKey="value" nameKey="name" innerRadius={75} outerRadius={99} paddingAngle={3} cornerRadius={5} stroke="#232323" strokeWidth={3} startAngle={90} endAngle={-270} isAnimationActive={false}>{slices.map((slice) => <Cell key={slice.id} fill={displayColor(slice.color)} />)}</Pie><Tooltip formatter={(value) => formatMoney(Math.round(Number(value) * 100))} contentStyle={tooltipContentStyle} itemStyle={tooltipTextStyle} labelStyle={tooltipTextStyle} /></PieChart></ResponsiveContainer><div className="donut-label"><span>Total expenses</span><strong>{formatMoney(total)}</strong><small>{groups.length} categories</small></div></div><div className="breakdown-legend">{slices.map((slice) => <div key={slice.id}><span><i style={{ backgroundColor: displayColor(slice.color) }} />{slice.name}</span><strong>{formatMoney(slice.amountMinor)}</strong></div>)}</div><p className="chart-footnote">Before refunds · {totals(transactions).count} expenses</p></>}</section>;
+  return <section className="card breakdown-card"><CardHeading title="Expense breakdown" description={rangeDescription ?? (allTime ? 'Where your money went across all recorded activity.' : 'Where your money went in the selected month.')} action={rangeControl} />
+    {!groups.length ? <EmptyState title="Your picture starts here" description="Add an expense to see your category breakdown." /> : <>
+      {slices.length ? <><div className="donut-canvas" role="img" aria-label="Net expense distribution by category"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={slices} dataKey="value" nameKey="name" innerRadius={75} outerRadius={99} paddingAngle={3} cornerRadius={5} stroke="#232323" strokeWidth={3} startAngle={90} endAngle={-270} isAnimationActive={false}>{slices.map((slice) => <Cell key={slice.id} fill={displayColor(slice.color)} />)}</Pie><Tooltip formatter={(value) => formatMoney(Math.round(Number(value) * 100))} contentStyle={tooltipContentStyle} itemStyle={tooltipTextStyle} labelStyle={tooltipTextStyle} /></PieChart></ResponsiveContainer><div className="donut-label"><span>{credits.length ? 'Positive spending' : 'Net spending'}</span><strong>{formatMoney(positiveTotal)}</strong><small>{positive.length} {positive.length === 1 ? 'category' : 'categories'}</small></div></div><div className="breakdown-legend">{slices.map((slice) => <div key={slice.id}><span><i style={{ backgroundColor: displayColor(slice.color) }} />{slice.name}</span><strong>{formatMoney(slice.amountMinor)}</strong></div>)}</div></> : <p className="chart-footnote">No positive category spending in this period.</p>}
+      {credits.length > 0 && <div className="breakdown-legend refund-credit-list" aria-label="Categories with net refunds">{credits.map((group) => <div key={group.id}><span><i style={{ backgroundColor: displayColor(group.color) }} />{group.name} · net refund</span><strong>{formatMoney(group.amountMinor)}</strong></div>)}</div>}
+      <p className="chart-footnote">{credits.length ? `Net spending ${formatMoney(net)} · Negative categories shown separately` : 'After refunds'} · {totals(transactions).count} expenses</p>
+    </>}
+  </section>;
 }
 
 export function FrequencyChart({ transactions, categories, allTime = false, rangeControl, rangeDescription }: { transactions: Transaction[]; categories: Category[]; allTime?: boolean; rangeControl?: ReactNode; rangeDescription?: string }) {
