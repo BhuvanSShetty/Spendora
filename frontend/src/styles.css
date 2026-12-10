@@ -2921,7 +2921,10 @@ select option {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #main-content > .page-content,
+  #main-content > .page-content {
+    animation:page-enter 180ms ease-out both;
+  }
+
   .login-card,
   .toast {
     animation:content-enter var(--motion-panel) var(--motion-ease) both;
@@ -3013,36 +3016,7 @@ select option {
     }
   }
 
-  @supports (view-transition-name: main-content) {
-    :root { view-transition-name:none; }
-    #main-content { view-transition-name:workspace-content; }
-    .login-card { view-transition-name:auth-form; }
 
-    :root:active-view-transition #main-content > .page-content,
-    :root:active-view-transition .login-card {
-      animation:none;
-    }
-
-    ::view-transition { pointer-events:none; }
-
-    ::view-transition-group(workspace-content),
-    ::view-transition-group(auth-form) {
-      animation-duration:var(--motion-panel);
-      animation-timing-function:var(--motion-ease);
-    }
-
-    ::view-transition-old(workspace-content),
-    ::view-transition-old(auth-form) {
-      animation:content-exit 160ms ease both;
-      mix-blend-mode:normal;
-    }
-
-    ::view-transition-new(workspace-content),
-    ::view-transition-new(auth-form) {
-      animation:content-enter var(--motion-panel) var(--motion-ease) both;
-      mix-blend-mode:normal;
-    }
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3057,8 +3031,9 @@ select option {
   to { opacity:1; transform:translateY(0); }
 }
 
-@keyframes content-exit {
-  to { opacity:0; transform:translateY(-5px); }
+@keyframes page-enter {
+  from { opacity:.88; }
+  to { opacity:1; }
 }
 
 @keyframes dialog-enter {

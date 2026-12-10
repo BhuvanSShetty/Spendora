@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { flushSync } from 'react-dom';
 import { Bell, CalendarDays, Download, Menu, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import type { Page, Transaction } from './types';
 import { useWorkspace } from './store/WorkspaceProvider';
@@ -34,12 +33,10 @@ type AuthRoute = 'login' | 'register';
 export default function App() {
   const { signedIn, restoringSession, sessionError, retrySession } = useWorkspace();
   const [route, setRoute] = useState(currentRoute);
-  const navigationVersion = useRef(0);
   const requestedPage = useRef<Page | null>(isWorkspacePage(route) ? route : null);
 
   useEffect(() => {
     const handleRoute = () => {
-      navigationVersion.current += 1;
       const next = currentRoute();
       normalizeLegacyHash(window.location, window.history, (value) => isWorkspacePage(value) || value === 'login' || value === 'register');
       setRoute(next);
@@ -65,23 +62,9 @@ export default function App() {
 
   function navigate(next: Page | AuthRoute, replace = false) {
     if (next === route) return;
-    const version = ++navigationVersion.current;
-    const from = window.location.href;
-
-    function updateRoute() {
-      if (version !== navigationVersion.current || window.location.href !== from) return;
-      if (replace) window.history.replaceState(window.history.state, '', routePath(next));
-      else window.history.pushState(window.history.state, '', routePath(next));
-      setRoute(next);
-    }
-
-    if (replace || !document.startViewTransition || document.querySelector('dialog[open]') ||
-      !window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-      updateRoute();
-      return;
-    }
-
-    document.startViewTransition(() => flushSync(updateRoute));
+    if (replace) window.history.replaceState(window.history.state, '', routePath(next));
+    else window.history.pushState(window.history.state, '', routePath(next));
+    setRoute(next);
   }
 
   useEffect(() => {
@@ -125,7 +108,7 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
   const pending = data.transactions.filter((item) => item.reviewStatus === 'needs_review').length;
   const years = [...new Set([month.slice(0, 4), String(new Date().getFullYear()), ...data.transactions.map((item) => item.date.slice(0, 4))])].sort();
 
-  useEffect(() => { document.title = `${PAGE_TITLES[page]} · Spendora`; window.scrollTo({ top: 0, behavior: 'auto' }); }, [page]);
+  useLayoutEffect(() => { document.title = `${PAGE_TITLES[page]} · Spendora`; window.scrollTo({ top: 0, behavior: 'instant' }); }, [page]);
   useEffect(() => {
     function handle(event: KeyboardEvent) {
       if (document.querySelector('dialog[open]')) return;

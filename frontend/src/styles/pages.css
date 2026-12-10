@@ -1219,3 +1219,10 @@
   .capture-detail-footer { align-items: flex-start; flex-direction: column; }
   .capture-privacy { padding: 0 16px 18px; }
 }
+
+.android-capture-note { display: flex; align-items: flex-start; gap: 11px; padding: 15px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface-soft); color: var(--muted); }
+.android-capture-note svg { color: var(--green); flex: 0 0 auto; margin-top: 2px; }
+.android-capture-note p { margin: 0; font-size: 12px; line-height: 1.7; }
+.android-capture-features { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 20px; color: var(--muted); font-size: 12px; }
+.android-capture-features span { display: inline-flex; align-items: center; gap: 7px; }
+.android-capture-features svg { color: var(--green); }
