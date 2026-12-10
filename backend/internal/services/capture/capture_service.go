@@ -18,6 +18,8 @@ type CaptureRepository interface {
 	CaptureByID(context.Context, string, string) (domain.Capture, error)
 	Captures(context.Context, string) ([]domain.Capture, error)
 	AddCaptureRemarks(context.Context, string, string, string, string) error
+	CaptureMessage(context.Context, string, string) ([]byte, error)
+	DismissCapture(context.Context, string, string) error
 }
 
 func (s *CaptureService) Get(ctx context.Context, userID, id string) (domain.Capture, error) {
@@ -30,6 +32,7 @@ func (s *CaptureService) List(ctx context.Context, userID string) ([]domain.Capt
 
 type PayloadEncryptor interface {
 	Encrypt([]byte, string) ([]byte, error)
+	Decrypt([]byte, string) ([]byte, error)
 }
 
 type CaptureService struct {
@@ -93,4 +96,22 @@ func (s *CaptureService) AddRemarks(ctx context.Context, userID, credentialID, c
 		return err
 	}
 	return s.repository.AddCaptureRemarks(ctx, userID, credentialID, captureID, remarks)
+}
+
+func (s *CaptureService) Message(ctx context.Context, userID, id string) (domain.CaptureInput, error) {
+	var input domain.CaptureInput
+	encrypted, err := s.repository.CaptureMessage(ctx, userID, id)
+	if err != nil {
+		return input, err
+	}
+	plain, err := s.encryptor.Decrypt(encrypted, userID)
+	if err != nil {
+		return input, err
+	}
+	err = json.Unmarshal(plain, &input)
+	return input, err
+}
+
+func (s *CaptureService) Dismiss(ctx context.Context, userID, id string) error {
+	return s.repository.DismissCapture(ctx, userID, id)
 }

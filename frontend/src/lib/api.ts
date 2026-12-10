@@ -116,6 +116,9 @@ export class ApiClient {
     } finally { window.clearTimeout(timeout); }
   }
 
+  getCaptureMessage(id: string) { return this.request<{sender: string; message: string; message_received_at: string}>(`/v1/captures/${encodeURIComponent(id)}/message`); }
+  dismissCapture(id: string) { return this.request<void>(`/v1/captures/${encodeURIComponent(id)}/dismiss`, { method: 'POST' }); }
+
   getReminder() { return this.request<{enabled: boolean; time: string; timezone: string; email: string; email_verified: boolean}>('/v1/reminders'); }
   saveReminder(input: {enabled: boolean; time: string; timezone: string}) { return this.request<{enabled: boolean; time: string; timezone: string; email: string; email_verified: boolean}>('/v1/reminders', {method: 'PUT', body: JSON.stringify(input)}); }
   sendReminderVerification() { return this.request<{status: string}>('/v1/reminders/verification', {method: 'POST'}); }

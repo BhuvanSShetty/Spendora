@@ -108,3 +108,30 @@ func (h *Controller) AddRemarks(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusOK, map[string]string{"status": "needs_review"})
 }
+
+// Message is available only to the signed-in account, not capture credentials.
+func (h *Controller) Message(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.PathID(w, r, "id")
+	if !ok {
+		return
+	}
+	input, err := h.service.Message(r.Context(), httpx.Actor(r).UserID, id)
+	if err != nil {
+		h.responses.Fail(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.JSON(w, http.StatusOK, map[string]any{"sender": input.Sender, "message": input.Message, "message_received_at": input.MessageReceivedAt})
+}
+
+func (h *Controller) Dismiss(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.PathID(w, r, "id")
+	if !ok {
+		return
+	}
+	if err := h.service.Dismiss(r.Context(), httpx.Actor(r).UserID, id); err != nil {
+		h.responses.Fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

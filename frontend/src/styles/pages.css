@@ -1158,3 +1158,7 @@
 .loan-history li strong {
   white-space:nowrap;
 }
+
+.capture-review-section { display: grid; gap: 0.75rem; }
+.capture-review-section > h2, .capture-review-section > p { margin: 0; }
+.capture-review-section > p { color: var(--text-muted, #a9b2ae); }

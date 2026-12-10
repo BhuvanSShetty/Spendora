@@ -38,9 +38,17 @@ func (f *fakeCaptureRepository) AddCaptureRemarks(context.Context, string, strin
 	return nil
 }
 
+func (f *fakeCaptureRepository) CaptureMessage(context.Context, string, string) ([]byte, error) {
+	return nil, domain.ErrNotFound
+}
+func (f *fakeCaptureRepository) DismissCapture(context.Context, string, string) error {
+	return domain.ErrNotFound
+}
+
 type fakeEncryptor struct{}
 
 func (fakeEncryptor) Encrypt([]byte, string) ([]byte, error) { return []byte("encrypted"), nil }
+func (fakeEncryptor) Decrypt([]byte, string) ([]byte, error) { return nil, nil }
 
 func TestCaptureAccessAndTimezone(t *testing.T) {
 	repo := &fakeCaptureRepository{}

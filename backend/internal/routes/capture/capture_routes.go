@@ -11,4 +11,6 @@ func Register(router *http.ServeMux, handler *controller.Controller) {
 	router.HandleFunc("POST /v1/captures/{id}/remarks", handler.AddRemarks)
 	router.HandleFunc("GET /v1/captures", handler.List)
 	router.HandleFunc("GET /v1/captures/{id}", handler.Get)
+	router.HandleFunc("GET /v1/captures/{id}/message", handler.Message)
+	router.HandleFunc("POST /v1/captures/{id}/dismiss", handler.Dismiss)
 }
