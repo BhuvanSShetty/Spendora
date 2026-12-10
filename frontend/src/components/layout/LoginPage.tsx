@@ -10,7 +10,7 @@ type SignInStatus = Awaited<ReturnType<ApiClient['signInStatus']>>;
 
 export function LoginPage({ registering, onRouteChange }: {
   registering: boolean;
-  onRouteChange: (route: 'login' | 'register', replace?: boolean) => void;
+  onRouteChange: (route: '' | 'login' | 'register', replace?: boolean) => void;
 }) {
   const { connect, busy } = useWorkspace();
   const [status, setStatus] = useState<SignInStatus | null>(null);
@@ -69,7 +69,7 @@ export function LoginPage({ registering, onRouteChange }: {
   return <main className="login-page">
     <div className="auth-layout">
       <section className="login-card" aria-labelledby="login-title">
-        <div className="auth-form-brand"><Brand /></div>
+        <a href="/" className="auth-form-brand" aria-label="Spendora home"><Brand /></a>
         <header className="auth-heading">
           <h1 id="login-title">{title}</h1>
           <p>{registering

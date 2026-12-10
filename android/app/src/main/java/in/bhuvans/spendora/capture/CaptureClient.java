@@ -9,8 +9,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 final class CaptureClient {
-    static final String API = "https://spendora-api-o1r0.onrender.com";
-    static final String WEB = "https://spendora-web-5zc5.onrender.com";
+    static final String API = "https://spendoraapi.bhuvans.in";
+    static final String WEB = "https://spendora.bhuvans.in";
     static final String REVIEW = WEB + "/review";
     static Result post(String path, String token, JSONObject body, String eventId) throws Exception {
         return request("POST", path, token, body, eventId);

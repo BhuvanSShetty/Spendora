@@ -18,6 +18,7 @@ import { LoansPage } from './pages/LoansPage';
 import { ReviewPage } from './pages/ReviewPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { LandingPage } from './pages/LandingPage';
 import { normalizeLegacyHash, routeFromLocation, routePath } from './lib/routes';
 
 function currentRoute() {
@@ -28,7 +29,7 @@ function isWorkspacePage(route: string): route is Page {
   return Object.hasOwn(PAGE_TITLES, route);
 }
 
-type AuthRoute = 'login' | 'register';
+type AuthRoute = '' | 'login' | 'register';
 
 export default function App() {
   const { signedIn, restoringSession, sessionError, retrySession } = useWorkspace();
@@ -50,8 +51,8 @@ export default function App() {
   useLayoutEffect(() => {
     if (restoringSession || sessionError) return;
     const next = signedIn
-      ? isWorkspacePage(route) ? route : requestedPage.current ?? 'overview'
-      : route === 'register' ? 'register' : 'login';
+      ? route === '' ? '' : isWorkspacePage(route) ? route : requestedPage.current ?? 'overview'
+      : route === '' || route === 'register' || route === 'login' ? route : 'login';
 
     if (signedIn) requestedPage.current = null;
     if (window.location.pathname !== routePath(next) || window.location.hash.startsWith('#/')) {
@@ -75,7 +76,7 @@ export default function App() {
       const url = new URL(anchor.href, window.location.href);
       if (url.origin !== window.location.origin || url.search || url.hash) return;
       const next = routeFromLocation(url);
-      if (!isWorkspacePage(next) && next !== 'login' && next !== 'register') return;
+      if (!isWorkspacePage(next) && next !== '' && next !== 'login' && next !== 'register') return;
       event.preventDefault();
       navigate(next);
     }
@@ -92,8 +93,9 @@ export default function App() {
     </main>;
   }
 
-  return signedIn
-    ? <Workspace page={isWorkspacePage(route) ? route : 'overview'} onNavigate={navigate} />
+  return route === ''
+    ? <LandingPage signedIn={signedIn} onNavigate={navigate} />
+    : signedIn ? <Workspace page={isWorkspacePage(route) ? route : 'overview'} onNavigate={navigate} />
     : <LoginPage registering={route === 'register'} onRouteChange={navigate} />;
 }
 

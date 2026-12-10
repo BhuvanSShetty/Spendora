@@ -16,6 +16,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.InputType;
+import android.text.method.HideReturnsTransformationMethod;
+import android.text.method.PasswordTransformationMethod;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -68,21 +70,21 @@ public final class MainActivity extends Activity {
     private void brand() {
         LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL);
         ImageView mark=new ImageView(this); mark.setImageResource(R.drawable.ic_app); mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        row.addView(mark,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        TextView title=text("spendora.",20,TEXT,true); SpannableString wordmark=new SpannableString("spendora."); wordmark.setSpan(new ForegroundColorSpan(GREEN),8,9,0); title.setText(wordmark); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2); lp.leftMargin=dp(12); row.addView(title,lp);
+        row.addView(mark,new LinearLayout.LayoutParams(dp(38),dp(38)));
+        TextView title=text("spendora.",19,TEXT,true); SpannableString wordmark=new SpannableString("spendora."); wordmark.setSpan(new ForegroundColorSpan(GREEN),8,9,0); title.setText(wordmark); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2); lp.leftMargin=dp(12); row.addView(title,lp);
         root.addView(row);
     }
     private void renderAuth(JSONObject legacy) {
         brand();
-        TextView eyebrow=text("YOUR MONEY, IN MOTION",11,GREEN,true); add(root,eyebrow,34);
-        add(root,text(registering?"A little clarity\nstarts here.":"Welcome back\nto Spendora.",32,TEXT,true),10);
+        TextView eyebrow=text("YOUR MONEY, IN MOTION",10,GREEN,true); add(root,eyebrow,30);
+        add(root,text(registering?"A little clarity\nstarts here.":"Welcome back\nto Spendora.",27,TEXT,true),10);
         TextView intro=text(registering?"Create your account and bring your transaction alerts together.":"Sign in to connect this phone to your spending workspace.",14,MUTED,false); intro.setLineSpacing(dp(3),1); add(root,intro,12);
-        LinearLayout panel=card(root); add(panel,text(registering?"Create account":"Sign in",21,TEXT,true),0);
+        LinearLayout panel=card(root); add(panel,text(registering?"Create account":"Sign in",18,TEXT,true),0);
         add(panel,text("EMAIL ADDRESS",11,MUTED,true),22);
         emailInput=input("you@example.com",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS); emailInput.setAutofillHints("username"); add(panel,emailInput,8);
         add(panel,text("PASSWORD",11,MUTED,true),16);
-        passwordInput=input(registering?"At least 12 characters":"Your password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD); passwordInput.setAutofillHints(registering?"newPassword":"password"); add(panel,passwordInput,8);
-        if (registering) { add(panel,text("CONFIRM PASSWORD",11,MUTED,true),16); confirmationInput=input("Repeat your password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD); add(panel,confirmationInput,8); }
+        passwordInput=input(registering?"At least 12 characters":"Your password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD); passwordInput.setAutofillHints(registering?"newPassword":"password"); add(panel,passwordField(passwordInput,"password"),8);
+        if (registering) { add(panel,text("CONFIRM PASSWORD",11,MUTED,true),16); confirmationInput=input("Repeat your password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD); confirmationInput.setAutofillHints("newPassword"); add(panel,passwordField(confirmationInput,"confirmation password"),8); }
         submit=button(registering?"Create account and connect":"Sign in and connect",true); add(panel,submit,22); submit.setOnClickListener(v->authenticate());
         feedback=text("",13,MUTED,false); feedback.setLineSpacing(dp(2),1); add(panel,feedback,10);
         Button toggle=button(registering?"Already have an account? Sign in":"New to Spendora? Create account",false); add(root,toggle,14); toggle.setOnClickListener(v->{ if(!busy){registering=!registering;render();} });
@@ -138,12 +140,12 @@ public final class MainActivity extends Activity {
         brand();
         LinearLayout hero=card(root); hero.setBackground(gradient());
         add(hero,text("YOUR ANDROID WORKSPACE",11,GREEN,true),0);
-        add(hero,text("Capture the moment.\nReview when ready.",24,TEXT,true),12);
+        add(hero,text("Capture the moment.\nReview when ready.",22,TEXT,true),12);
         TextView hello=text("Signed in as "+config.optString("email"),13,MUTED,false); hello.setLineSpacing(dp(2),1); add(hero,hello,12);
         captureState=text("",13,GREEN,true); add(hero,captureState,18);
         Button review=button("Open review inbox  ↗",true); add(hero,review,18); review.setOnClickListener(v->openWeb(CaptureClient.REVIEW));
         TextView webNote=text("Opens the website; you may be asked to sign in there.",12,MUTED,false); add(hero,webNote,8);
-        LinearLayout permission=card(root); add(permission,text("Message capture",19,TEXT,true),0);
+        LinearLayout permission=card(root); add(permission,text("Message capture",18,TEXT,true),0);
         TextView privacy=text("Spendora checks new incoming SMS for an Rs, INR or ₹ amount. Matching messages, including personal messages, are sent in full with the sender to your account. Common OTP and failed-payment messages are excluded, but filters are not perfect. Existing SMS history is not read.",13,MUTED,false); privacy.setLineSpacing(dp(3),1); add(permission,privacy,10);
         permissionState=text("",13,TEXT,true); add(permission,permissionState,18);
         Button enable=button("Enable SMS access and capture",true); add(permission,enable,10); enable.setOnClickListener(v->{ if(busy)return; getSharedPreferences("capture",0).edit().putBoolean("broad_capture_allowed",true).apply(); DiagnosticLog.record(this,"Amount-based capture enabled by user."); requestSms(); updateStatus(); });
@@ -152,7 +154,7 @@ public final class MainActivity extends Activity {
         TextView hint=text("If no permission pop-up appears, open app settings → Permissions → SMS. Some APK installers restrict SMS access.",12,MUTED,false); hint.setLineSpacing(dp(2),1); add(permission,hint,9);
         notificationState=text("",13,TEXT,true); add(permission,notificationState,18);
         Button notifications=button("Enable review notifications",false); add(permission,notifications,8); notifications.setOnClickListener(v->requestNotifications());
-        LinearLayout inbox=card(root); add(inbox,text("Capture activity",19,TEXT,true),0);
+        LinearLayout inbox=card(root); add(inbox,text("Capture activity",18,TEXT,true),0);
         pending=text("",13,MUTED,false); add(inbox,pending,10);
         Button retry=button("Retry pending messages",false); add(inbox,retry,12); retry.setOnClickListener(v->retryPending());
         Button reveal=button(showActivity?"Hide activity":"Show recent activity",false); add(inbox,reveal,8); reveal.setOnClickListener(v->{showActivity=!showActivity;render();});
@@ -227,11 +229,30 @@ public final class MainActivity extends Activity {
     }
     private void openAppSettings() { try {startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(Exception e){if(feedback!=null)feedback.setText("Open Android Settings → Apps → Spendora Capture → Permissions.");} }
     private void openWeb(String url) { try {startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){if(feedback!=null)feedback.setText("No browser available to open Spendora.");} }
-    private TextView text(String value,int size,int color,boolean bold) {TextView t=new TextView(this);t.setText(value);t.setTextColor(color);t.setTextSize(size);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+    private TextView text(String value,int size,int color,boolean bold) {TextView t=new TextView(this);t.setText(value);t.setTextColor(color);t.setTextSize(size);t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",Typeface.NORMAL));return t;}
     private GradientDrawable shape(int color,int radius,boolean stroke) {GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));if(stroke)d.setStroke(dp(1),BORDER);return d;}
     private GradientDrawable gradient() {GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(37,39,38),SURFACE});d.setCornerRadius(dp(20));d.setStroke(dp(1),BORDER);return d;}
     private void add(LinearLayout p,View v,int top) {LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(top);p.addView(v,lp);}
     private LinearLayout card(LinearLayout p) {LinearLayout c=new LinearLayout(this);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(18),dp(20),dp(18),dp(20));c.setBackground(shape(SURFACE,20,true));add(p,c,22);return c;}
-    private EditText input(String hint,int type) {EditText i=new EditText(this);i.setSingleLine(true);i.setTextColor(TEXT);i.setHintTextColor(MUTED);i.setHint(hint);i.setInputType(type);i.setTextSize(15);i.setPadding(dp(14),dp(13),dp(14),dp(13));i.setBackground(shape(SURFACE_2,11,true));return i;}
-    private Button button(String label,boolean primary) {Button b=new Button(this);b.setText(label);b.setTextSize(14);b.setAllCaps(false);b.setMinHeight(dp(50));b.setTextColor(primary?BG:TEXT);b.setBackground(shape(primary?PRIMARY:SURFACE_2,12,!primary));return b;}
+    private EditText input(String hint,int type) {EditText i=new EditText(this);i.setSingleLine(true);i.setTextColor(TEXT);i.setHintTextColor(MUTED);i.setHint(hint);i.setInputType(type);i.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));i.setTextSize(14);i.setPadding(dp(14),dp(13),dp(14),dp(13));i.setBackground(shape(SURFACE_2,11,true));return i;}
+    // Preserve the field contents and cursor when showing or masking a password.
+    private LinearLayout passwordField(EditText field,String description) {
+        LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(shape(SURFACE_2,11,true));
+        field.setBackgroundColor(Color.TRANSPARENT);
+        row.addView(field,new LinearLayout.LayoutParams(0,-2,1));
+        TextView toggle=text("Show",13,GREEN,true);
+        toggle.setGravity(Gravity.CENTER); toggle.setMinWidth(dp(64)); toggle.setMinHeight(dp(48));
+        toggle.setContentDescription("Show "+description); toggle.setClickable(true); toggle.setFocusable(true);
+        toggle.setOnClickListener(v->{
+            boolean hidden=field.getTransformationMethod() instanceof PasswordTransformationMethod;
+            int cursor=field.getSelectionStart();
+            field.setTransformationMethod(hidden?HideReturnsTransformationMethod.getInstance():PasswordTransformationMethod.getInstance());
+            if(cursor>=0) field.setSelection(Math.min(cursor,field.length()));
+            toggle.setText(hidden?"Hide":"Show"); toggle.setContentDescription((hidden?"Hide ":"Show ")+description);
+        });
+        row.addView(toggle,new LinearLayout.LayoutParams(-2,-1));
+        return row;
+    }
+    private Button button(String label,boolean primary) {Button b=new Button(this);b.setText(label);b.setTextSize(14);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setAllCaps(false);b.setMinHeight(dp(50));b.setTextColor(primary?BG:TEXT);b.setBackground(shape(primary?PRIMARY:SURFACE_2,12,!primary));return b;}
 }
