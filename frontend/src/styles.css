@@ -2514,13 +2514,33 @@ select {
 .form-stack .reminder-toggle input:disabled { opacity: .45; cursor: not-allowed; }
 .reminder-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 .reminder-fields label { min-width: 0; }
-.reminder-note { margin: 0; line-height: 1.6; }
 .reminder-actions { display: flex; justify-content: flex-start; }
 .reminder-status { margin: 16px 0 0; color: var(--ink); font-size: 13px; line-height: 1.5; }
+@media (max-width: 620px) {
+  .reminder-card { padding: 20px; }
+  .reminder-recipient {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center;
+    margin: 20px 0 16px;
+    padding: 12px;
+  }
+  .reminder-recipient strong { font-size: 13px; line-height: 1.45; }
+  .reminder-verified { font-size: 11px; }
+  .reminder-form { gap: 16px; }
+  .form-stack .reminder-toggle { gap: 12px; }
+  .reminder-toggle-copy { gap: 10px; min-width: 0; }
+  .reminder-toggle-copy > span { min-width: 0; }
+  .reminder-toggle-copy strong { line-height: 1.35; }
+  .reminder-toggle-copy small { line-height: 1.45; }
+  .reminder-fields { grid-template-columns: 1fr; gap: 12px; }
+  .reminder-fields input { min-height: 44px; }
+  .reminder-actions { width: 100%; }
+  .reminder-actions .button { width: 100%; min-height: 44px; }
+}
 @media (max-width: 480px) {
-  .reminder-fields { grid-template-columns: 1fr; }
-  .reminder-recipient { flex-wrap: wrap; }
-  .reminder-verified { margin-left: 48px; }
+  .reminder-recipient { grid-template-columns: 36px minmax(0, 1fr); }
+  .reminder-verified { grid-column: 2; justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) {
   .form-stack .reminder-toggle input, .form-stack .reminder-toggle input::after { transition: none; }

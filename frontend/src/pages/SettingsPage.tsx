@@ -59,7 +59,6 @@ function ReviewReminders() {
           <label>Reminder time<input type="time" value={pref.time} required onChange={(e) => setPref({...pref, time: e.target.value})} /></label>
           <label>Timezone<input value={pref.timezone} required onChange={(e) => setPref({...pref, timezone: e.target.value})} /></label>
         </div>
-        <p className="form-note reminder-note">Only sent when items need review. Delivery can be delayed while the free server is asleep.</p>
         <div className="reminder-actions"><button className="button button-primary" disabled={busy}>{busy ? 'Please wait…' : 'Save reminder'}</button></div>
       </form>
       {message && <p role="status" className="reminder-status">{message}</p>}
