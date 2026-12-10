@@ -87,6 +87,8 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, 200, map[string]string{"status": "ready"})
 	})
 	root.HandleFunc("GET /v1/auth/status", s.signInStatus)
+	root.Handle("POST /v1/android/session", s.authenticate(http.HandlerFunc(s.createAndroidSession)))
+	root.Handle("DELETE /v1/android/session", s.authenticate(http.HandlerFunc(s.revokeAndroidSession)))
 	if s.config.Environment == "local" || s.config.AuthMode == "password" {
 		root.HandleFunc("GET /v1/auth/session", s.restoreLocalSession)
 		root.HandleFunc("POST /v1/auth/sign-in", s.localSignIn)

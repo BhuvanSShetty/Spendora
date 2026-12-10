@@ -41,7 +41,7 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 		var p principal
 		var err error
 		switch {
-		case strings.HasPrefix(parts[1], "et_capture_"):
+		case strings.HasPrefix(parts[1], "et_capture_") || strings.HasPrefix(parts[1], "et_android_"):
 			p.UserID, p.CredentialID, err = s.store.AuthenticateCapture(r.Context(), parts[1])
 		case (s.config.Environment == "local" || s.config.AuthMode == "password") && strings.Count(parts[1], ".") == 2:
 			var claims *jwt.RegisteredClaims
@@ -87,6 +87,10 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 
 // Capture keys may append remarks only to a capture created by the same key.
 func captureCredentialRoute(r *http.Request) bool {
+	if r.Method == http.MethodDelete && r.URL.Path == "/v1/android/session" {
+		parts := strings.Fields(r.Header.Get("Authorization"))
+		return len(parts) == 2 && strings.HasPrefix(parts[1], "et_android_")
+	}
 	if r.Method != http.MethodPost {
 		return false
 	}

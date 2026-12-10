@@ -15,6 +15,7 @@ public final class SmsReceiver extends BroadcastReceiver {
         if (!Telephony.Sms.Intents.SMS_RECEIVED_ACTION.equals(intent.getAction())) return;
         DiagnosticLog.record(context, "New SMS received by app.");
         try {
+          synchronized (SecureStore.SESSION_LOCK) {
             if (!context.getSharedPreferences("capture", 0).getBoolean("broad_capture_allowed", false)) {
                 DiagnosticLog.record(context, "Capture is paused; enable it in Spendora Capture."); return;
             }
@@ -44,6 +45,7 @@ public final class SmsReceiver extends BroadcastReceiver {
             CaptureQueue.enqueue(context, event, SecureStore.fingerprint(config.getString("token")));
             DiagnosticLog.record(context, "Amount detected; message queued for sending.");
             CaptureJob.schedule(context);
+          }
         } catch (Exception ignored) {
             DiagnosticLog.record(context, "Could not queue or schedule message. Check SMS and network permissions.");
             Notices.problem(context, "Could not queue a message. Open Spendora Capture to check activity.");

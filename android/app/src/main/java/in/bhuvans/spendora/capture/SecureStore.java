@@ -16,6 +16,7 @@ import javax.crypto.spec.GCMParameterSpec;
 
 /** The Android Keystore key is not exportable; app data is excluded from backup. */
 final class SecureStore {
+    static final Object SESSION_LOCK = new Object();
     private static final String ALIAS = "spendora_capture_v1";
     private final Context context;
     SecureStore(Context context) { this.context = context.getApplicationContext(); }
@@ -44,6 +45,10 @@ final class SecureStore {
     }
     void saveConfig(String token, String senders) throws Exception {
         JSONObject config = new JSONObject().put("token", token).put("senders", senders);
+        if (!context.getSharedPreferences("capture", 0).edit().putString("config", seal(config.toString())).commit()) throw new IllegalStateException("Could not save connection");
+    }
+    void saveAccount(String email, String token) throws Exception {
+        JSONObject config = new JSONObject().put("email", email).put("token", token);
         if (!context.getSharedPreferences("capture", 0).edit().putString("config", seal(config.toString())).commit()) throw new IllegalStateException("Could not save connection");
     }
     JSONObject config() throws Exception {

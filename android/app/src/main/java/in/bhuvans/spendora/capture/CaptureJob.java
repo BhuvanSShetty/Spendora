@@ -12,6 +12,7 @@ import java.io.File;
 public final class CaptureJob extends JobService {
     private static final int JOB_ID = 73182;
     private volatile boolean stopped;
+    static void cancel(Context c) { ((JobScheduler)c.getSystemService(Context.JOB_SCHEDULER_SERVICE)).cancel(JOB_ID); }
     static void schedule(Context c) {
         JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(c, CaptureJob.class))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setMinimumLatency(1000)
@@ -54,8 +55,13 @@ public final class CaptureJob extends JobService {
                     DiagnosticLog.record(this, "Temporary server error (HTTP " + result.status + "); will retry.");
                     return true;
                 } else {
-                    DiagnosticLog.record(this, "Upload failed (HTTP " + result.status + "). Check the capture key or message and retry.");
-                    Notices.problem(this, "A message could not be sent (HTTP " + result.status + "). Open Spendora Capture to check the connection and retry.");
+                    if (result.status == 401 && token.startsWith("et_android_")) {
+                        DiagnosticLog.record(this, "Device connection was rejected. Sign out, then sign in again.");
+                        Notices.problem(this, "Device access was rejected. Open Spendora Capture to sign in again.");
+                    } else {
+                        DiagnosticLog.record(this, "Upload failed (HTTP " + result.status + "). Check the connection and retry.");
+                        Notices.problem(this, "A message could not be sent (HTTP " + result.status + "). Open Spendora Capture to check the connection and retry.");
+                    }
                     return false;
                 }
             }

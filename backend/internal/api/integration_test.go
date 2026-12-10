@@ -204,6 +204,76 @@ func TestPostgreSQLAPI(t *testing.T) {
 		}
 	})
 
+	t.Run("android_device_session_is_scoped_and_does_not_change_ios_keys", func(t *testing.T) {
+		server, other := testServer(t, pool)
+		email := "android-" + domain.NewID() + "@example.test"
+		register := mustCall(t, server.URL, "", "POST", "/v1/auth/register", map[string]string{"email": email, "password": "test-password-is-long"}, nil, 200)
+		access := decodeResponse[struct {
+			Access string `json:"access_token"`
+		}](t, register).Access
+		var userID string
+		if err := pool.QueryRow(ctx, `SELECT user_id::text FROM local_sign_in WHERE email=$1`, email).Scan(&userID); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE id=$1`, userID) })
+		device := decodeResponse[struct {
+			Token string `json:"token"`
+			ID    string `json:"credential_id"`
+		}](t, mustCall(t, server.URL, access, "POST", "/v1/android/session", map[string]string{}, nil, 201))
+		if !strings.HasPrefix(device.Token, "et_android_") || !domain.ValidID(device.ID) {
+			t.Fatal("invalid Android credential")
+		}
+		var owner string
+		var expiry time.Time
+		if err := pool.QueryRow(ctx, `SELECT user_id::text,expires_at FROM capture_credentials WHERE id=$1`, device.ID).Scan(&owner, &expiry); err != nil || owner != userID || owner == other.ID || expiry.Year() != 9999 {
+			t.Fatalf("incorrect Android credential owner or expiry: %v", err)
+		}
+		mustCall(t, server.URL, device.Token, "POST", "/v1/capture-tests", map[string]string{}, nil, 200)
+		message := domain.CaptureInput{ClientEventID: domain.NewID(), Sender: "BANK", Message: "Account debited Rs.250 at CAFE", MessageReceivedAt: time.Now().Add(-time.Minute)}
+		captured := decodeResponse[domain.Capture](t, mustCall(t, server.URL, device.Token, "POST", "/v1/captures", message, map[string]string{"Idempotency-Key": message.ClientEventID}, 201))
+		var captureOwner string
+		if err := pool.QueryRow(ctx, `SELECT user_id::text FROM capture_events WHERE id=$1`, captured.ID).Scan(&captureOwner); err != nil || captureOwner != userID {
+			t.Fatalf("capture not linked to signed-in account: %v", err)
+		}
+		mustCall(t, server.URL, device.Token, "GET", "/v1/transactions", nil, nil, 403)
+		mustCall(t, server.URL, device.Token, "POST", "/v1/android/session", map[string]string{}, nil, 403)
+		mustCall(t, server.URL, testToken, "DELETE", "/v1/capture-credentials/"+device.ID, nil, nil, 404)
+		ios := decodeResponse[struct {
+			Token string `json:"token"`
+		}](t, mustCall(t, server.URL, access, "POST", "/v1/capture-credentials", map[string]any{"name": "iPhone", "expires_in_days": 30}, nil, 201)).Token
+		mustCall(t, server.URL, ios, "DELETE", "/v1/android/session", nil, nil, 403)
+		mustCall(t, server.URL, device.Token, "DELETE", "/v1/android/session", nil, nil, 204)
+		mustCall(t, server.URL, device.Token, "POST", "/v1/capture-tests", map[string]string{}, nil, 401)
+		mustCall(t, server.URL, ios, "POST", "/v1/capture-tests", map[string]string{}, nil, 200)
+	})
+
+	t.Run("android_password_login_with_production_origin", func(t *testing.T) {
+		cipher, err := secure.NewCipher(bytes.Repeat([]byte{42}, 32))
+		if err != nil {
+			t.Fatal(err)
+		}
+		const webOrigin = "https://spendora-web-5zc5.onrender.com"
+		config := config.Config{Environment: "production", AuthMode: "password", SessionSigningKey: testToken, CORSOrigins: []string{webOrigin}}
+		server := httptest.NewServer(New(config, store.New(pool), cipher, slog.New(slog.NewTextHandler(io.Discard, nil)), "").Handler())
+		defer server.Close()
+		email := "android-prod-" + domain.NewID() + "@example.test"
+		credentials := map[string]string{"email": email, "password": "test-password-is-long"}
+		mustCall(t, server.URL, "", "POST", "/v1/auth/register", credentials, nil, 403)
+		response := mustCall(t, server.URL, "", "POST", "/v1/auth/register", credentials, map[string]string{"Origin": webOrigin}, 200)
+		access := decodeResponse[struct {
+			Access string `json:"access_token"`
+		}](t, response).Access
+		var userID string
+		if err := pool.QueryRow(ctx, `SELECT user_id::text FROM local_sign_in WHERE email=$1`, email).Scan(&userID); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `DELETE FROM users WHERE id=$1`, userID) })
+		device := decodeResponse[struct {
+			Token string `json:"token"`
+		}](t, mustCall(t, server.URL, access, "POST", "/v1/android/session", map[string]string{}, nil, 201))
+		mustCall(t, server.URL, device.Token, "DELETE", "/v1/android/session", nil, nil, 204)
+	})
+
 	t.Run("ownership_and_credential_scope", func(t *testing.T) {
 		a, _ := testServer(t, pool)
 		b, _ := testServer(t, pool)

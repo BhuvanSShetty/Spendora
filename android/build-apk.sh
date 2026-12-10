@@ -7,7 +7,7 @@ OUT=build/manual
 mkdir -p "$OUT/compiled" "$OUT/gen" "$OUT/classes" "$OUT/dex"
 sed 's/<manifest /<manifest package="in.bhuvans.spendora.capture" /' app/src/main/AndroidManifest.xml > "$OUT/AndroidManifest.xml"
 "$BT/aapt2" compile --dir app/src/main/res -o "$OUT/compiled"
-"$BT/aapt2" link --auto-add-overlay -I "$PLATFORM" --manifest "$OUT/AndroidManifest.xml" --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 35 --version-code 3 --version-name 0.3.0 -o "$OUT/resources.apk" "$OUT/compiled"/*.flat
+"$BT/aapt2" link --auto-add-overlay -I "$PLATFORM" --manifest "$OUT/AndroidManifest.xml" --java "$OUT/gen" --min-sdk-version 26 --target-sdk-version 35 --version-code 4 --version-name 0.4.0 -o "$OUT/resources.apk" "$OUT/compiled"/*.flat
 find app/src/main/java "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 javac -source 17 -target 17 -classpath "$PLATFORM" -d "$OUT/classes" @"$OUT/sources.txt"
 jar cf "$OUT/classes.jar" -C "$OUT/classes" .

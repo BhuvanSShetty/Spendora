@@ -1,23 +1,23 @@
 # Spendora Capture for Android
 
-An Android companion for Spendora. Once the user opts in, it checks every new incoming SMS for `Rs`, `Rs.`, `INR` or `₹` followed by a number. Matching messages, including personal messages, are sent in full together with the sender to the user's Spendora account. Common OTP and failed-payment messages are excluded, but filtering is not perfect. No SMS history is read. The server may place ambiguous messages in Review rather than creating a transaction.
+An Android companion for Spendora. Sign in or register with the same email and password as the website. After authentication, the API creates a capture-only connection named **Android device** for that account; the app stores it encrypted with Android Keystore. Passwords and account access tokens are not stored. The Android device connection has no scheduled expiry and remains active until the user signs out or revokes it from **Connections**. Web account sessions and iPhone capture keys keep their existing expiration and behavior.
 
-## Install or update
+## Install and use
 
-1. Install the APK on an Android 8.0+ phone. This version is signed with the same debug key as the first test APK; installing it over that version should preserve its saved key and queue. Avoid uninstalling if you want to keep that data.
-2. If the app shows `Capture key: not connected`, create a key under Spendora → Connections, paste it and tap **Test and save capture key**. After a successful test the field clears because the key was saved securely; the status confirms it.
-3. Read the SMS disclosure, tap **Enable SMS access and capture**, and allow the Android SMS permission. Existing users must explicitly enable the broader amount-based filter after updating.
-4. If no Android permission popup appears, tap **Open Android app settings** and check Permissions → SMS. Some installers impose additional restrictions on SMS access; an APK cannot bypass these restrictions. Android's app settings may offer an **Allow restricted settings** option on some devices. If the permission is unavailable or greyed out, install through an installer that allowlists the permission or ask the device administrator.
-5. Allow notifications to get an alert when an item is sent for review. Tap the notification to open the Review inbox and add a remark. The app does not automatically open a remark dialog in the background.
-6. Check **Recent activity** to see SMS receipt, skip reason, queue status, upload result and HTTP errors. The log contains no SMS text, sender, amount or key. If no SMS is logged, check the permission, SIM and Android battery restrictions. Pause new capture in the app if needed.
+1. Install the APK on an Android 8.0+ phone. The provided debug APK uses the same signing key as earlier test versions, so installing over an existing version preserves its data. Do not uninstall if you need to keep queued messages.
+2. Sign in or register. Existing manually configured capture continues until sign-in finishes. Any pending messages must be sent or explicitly removed before connecting a different key, so they cannot be sent to the wrong account. An earlier manually created key is not revoked automatically; revoke it in the website if no longer needed.
+3. Read the disclosure, tap **Enable SMS access and capture**, and allow Android's SMS permission. If no popup appears, open **Android app settings → Permissions → SMS**. Some installers restrict SMS access for downloaded APKs; this app cannot bypass such restrictions.
+4. Allow notifications if you want review prompts. The review button opens the website, which has its own session and may ask you to sign in again.
+5. **Recent activity** shows status and HTTP errors without SMS text, sender, amount or keys. If an SMS is not captured, check SMS access, Android battery restrictions, and whether the app was force-stopped.
+6. To sign out, connect to the internet and tap **Sign out**. The app revokes only this Android device connection; iPhone keys and the account remain active. If unsent messages exist, the confirmation explains that they will be removed from this phone.
 
-The capture key and pending messages are encrypted with Android Keystore and excluded from backups. Pending uploads keep their original event ID on retries and are bound to the original key. The app needs network access to send; the Android scheduler, force-stop or battery restrictions may delay it. Disconnecting removes the local key and pending queue but does not revoke the key on the website.
+After opting in, the app checks every new incoming SMS for `Rs`, `Rs.`, `INR` or `₹` followed by a number. Matching messages, including personal messages, are sent in full together with their sender to the user's account. Common OTP and failed-payment messages are excluded, but filtering is not perfect. No SMS history is read. Pending captures are encrypted, bound to the original capture key, and retried using the same event ID.
 
-The backend and web addresses are configured in `CaptureClient.java`. HTTPS is required. No credentials are included. Google Play restricts SMS permissions; this directly installed debug APK is not a Play Store release.
+The backend and web addresses are configured in `CaptureClient.java`. HTTPS is required. Google Play restricts SMS permissions; this directly installed debug APK is not a Play Store release.
 
 ## Build and test
 
-Open in Android Studio or run `gradle :app:assembleDebug` with Android SDK platform 36, JDK 17+, Gradle 8.13 and Android Gradle Plugin 8.12.0. The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
+Open in Android Studio with SDK platform 36, JDK 17+, Gradle 8.13 and Android Gradle Plugin 8.12.0, then run `gradle :app:assembleDebug`.
 
 For a dependency-free debug build with platform 36 and build-tools 36.0.0 installed, set `ANDROID_HOME` and run `./build-apk.sh`. The output and locally generated debug signing key are kept under `build/manual/`; retain the same key to install updates over an existing debug build. A release requires a separately generated and protected release key.
 
