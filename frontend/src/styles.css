@@ -3143,3 +3143,37 @@ select option {
   color:var(--muted);
   text-align:center;
 }
+
+/* Compact analytics controls and readable mobile breakdowns. */
+.analytics-range-select { min-width: 130px; max-width: 100%; padding: 8px 30px 8px 10px; border: 1px solid var(--border); border-radius: 8px; background-color: #262626; color: var(--ink); font-size: 12px; }
+.frequency-mobile-list, .analytics-insights-mobile { display: none; }
+@media (max-width: 720px) {
+  html, body, .sidebar-content, .navigation-drawer .modal-inner, .table-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+  html::-webkit-scrollbar, body::-webkit-scrollbar, .sidebar-content::-webkit-scrollbar, .navigation-drawer .modal-inner::-webkit-scrollbar, .table-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  .analytics-page .page-heading { flex-direction: column; align-items: stretch; }
+  .analytics-page .page-heading-actions { width: 100%; min-width: 0; }
+  .analytics-page .page-heading-actions .segmented { display: flex; width: 100%; min-width: 0; }
+  .analytics-page .page-heading-actions .segmented button { flex: 1; min-width: 0; }
+  .analytics-grid .card-heading { flex-wrap: wrap; }
+  .analytics-grid .card-heading > div:first-child { min-width: 0; flex: 1 1 160px; }
+  .analytics-range-select { min-height: 38px; }
+  .analytics-page .frequency-canvas { display: none; }
+  .analytics-page .frequency-mobile-list { display: grid; gap: 17px; padding: 24px 22px 26px; }
+  .frequency-mobile-row > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; }
+  .frequency-mobile-row > div:first-child span { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+  .frequency-mobile-row > div:first-child span i { width: 9px; height: 9px; flex: none; border-radius: 3px; }
+  .frequency-mobile-row strong { color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .frequency-mobile-track { height: 7px; border-radius: 8px; margin-top: 10px; background: var(--surface-strong); overflow: hidden; }
+  .frequency-mobile-track i { display: block; height: 100%; border-radius: inherit; }
+  .analytics-insights > .table-scroll { display: none; }
+  .analytics-insights-mobile { display: block; padding: 8px 20px 18px; }
+  .insight-mobile-row { padding: 15px 0; border-bottom: 1px solid var(--border); }
+  .insight-mobile-row:last-child { border-bottom: 0; }
+  .insight-mobile-title { display: flex; align-items: center; gap: 10px; }
+  .insight-mobile-title > div { flex: 1; min-width: 0; }
+  .insight-mobile-title strong, .insight-mobile-title span { display: block; overflow-wrap: anywhere; }
+  .insight-mobile-title strong { font-size: 13px; }.insight-mobile-title span { color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .insight-mobile-title b { font-size: 13px; white-space: nowrap; }
+  .insight-mobile-share { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 11px; }
+  .insight-mobile-share .progress-track { flex: 1; }
+}

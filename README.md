@@ -44,13 +44,13 @@ Amounts are stored as integer paise. Spending calculations subtract refunds and 
 | Area | What you can do |
 | --- | --- |
 | **Transactions** | Add, edit, delete, search, filter, sort, and export transactions as CSV |
-| **Overview and analytics** | View spending totals, category breakdowns, transaction frequency, and daily, weekly, or monthly trends |
+| **Overview and analytics** | View spending totals, trends, category breakdowns, and transaction frequency; choose weekly, selected-month, or all-time ranges for the breakdown and frequency charts |
 | **Budgets** | Set category limits and compare actual spending with the amount remaining |
 | **Loans and lending** | Record money lent or borrowed, add repayments, and view outstanding balances and payment history |
 | **Categories and accounts** | Create your own categories and account labels, and choose category colors |
-| **Review inbox** | Review captured transactions, add context, and confirm or exclude records |
-| **Settings** | Update your display name and choose comfortable or compact transaction rows |
-| **Connections** | Create capture keys and use the documented Apple Shortcuts request flow |
+| **Review inbox** | Review captured transactions, add context, confirm or exclude records, and inspect or dismiss messages needing attention |
+| **Settings** | Update your display name, choose transaction row density, and configure review reminder emails |
+| **Connections** | Create capture keys for Apple Shortcuts or connect the Android companion app |
 
 ## Architecture
 
@@ -109,6 +109,8 @@ Spendoraa/
 │   │   └── database/migrations/ # Database schema
 │   ├── docs/                    # API and architecture notes
 │   └── Dockerfile
+├── android/                     # Android SMS capture companion
+├── apk/v1/                      # Android debug APK
 ├── docs/                        # Hosting and integration guides
 └── shortcuts/                   # iOS Shortcuts setup
 ```
@@ -163,35 +165,53 @@ The local stack reads `backend/.env`. Start with [backend/.env.example](backend/
 | `DEV_ACCESS_TOKEN` | Local development credential and signing secret |
 | `CAPTURE_ENCRYPTION_KEY` | Key used for capture data |
 | `FRONTEND_PORT` | Optional host port for the Docker frontend, default `3000` |
+| `RESEND_API_KEY` | Resend API key used for verification and reminder emails |
+| `REMINDER_FROM_EMAIL` | Sender address on a domain verified with Resend |
+| `APP_PUBLIC_URL` | Public frontend URL used in reminder links |
+| `IS_RENDER` | Set to `true` to enable the in-process reminder scheduler and best-effort Render self-ping |
 
-The example values are for local development. Production configuration is described in [backend/.env.production.example](backend/.env.production.example) and the [deployment guides](docs/README.md).
+The example values are for local development. For production password authentication, set `APP_ENV=production`, `AUTH_MODE=password`, `SESSION_SIGNING_KEY` (a base64-encoded secret of at least 32 bytes), `DATABASE_URL`, `CAPTURE_ENCRYPTION_KEY`, and the exact HTTPS frontend origin in `CORS_ORIGINS`. Keep secrets out of source control. The [production example](backend/.env.production.example) and [deployment guides](docs/README.md) also describe the external identity-provider configuration.
+
+Reminder emails require the three email settings above, a verified account email, and `IS_RENDER=true` with the current scheduler implementation. The scheduler checks every five minutes while the API process is running. The self-ping cannot wake a sleeping Render service or guarantee timely delivery. The local Docker Compose configuration does not pass the reminder settings through to the API container by default.
 
 ## API overview
 
-The API serves routes under `/v1`. In the full stack, the frontend reaches them through `/api/v1`.
+The Go API serves routes under `/v1`; when using the supplied frontend proxy, prefix them with `/api` (for example, `/api/v1/transactions`). Health routes are served directly by the API. Most `/v1` routes require `Authorization: Bearer <access_token>`.
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `GET` | `/health/live`, `/health/ready` | Process and database health |
-| `POST` | `/v1/auth/register`, `/v1/auth/sign-in` | Local account registration and sign-in |
-| `GET`, `POST` | `/v1/auth/session`, `/v1/auth/sign-out` | Restore or end a local session |
-| `GET` | `/v1/me` | Read profile and capture capabilities |
+| `GET` | `/health/live`, `/health/ready`, `/health/cron` | Process, database, and reminder scheduler health |
+| `GET` | `/v1/auth/status` | Check sign-in configuration |
+| `POST` | `/v1/auth/register`, `/v1/auth/sign-in`, `/v1/auth/sign-out` | Register, sign in, or end a password session |
+| `GET` | `/v1/auth/session` | Restore a password session using its refresh cookie |
+| `POST`, `DELETE` | `/v1/android/session` | Create an Android capture-only device credential or revoke the current device credential |
+| `GET` | `/v1/me` | Read the current profile and capture capabilities |
 | `PUT` | `/v1/me/display-name` | Update the current user's display name |
 | `GET`, `POST` | `/v1/transactions` | List or create transactions |
+| `GET`, `PUT`, `DELETE` | `/v1/transactions/{id}` | Read, replace, or delete a transaction |
 | `GET`, `POST` | `/v1/categories`, `/v1/accounts` | List or create categories and accounts |
-| `PUT` | `/v1/categories/{id}/color` | Change a category color |
-| `GET`, `PUT` | `/v1/budgets`, `/v1/budgets/{month}/{category_id}` | Read and update budgets |
-| `GET`, `POST` | `/v1/loans`, `/v1/loans/{id}/repayments` | Track loans and repayments |
-| `GET` | `/v1/dashboard` | Read monthly dashboard totals |
-| `GET`, `POST` | `/v1/captures`, `/v1/capture-credentials` | Review capture events and manage capture keys |
+| `PUT` | `/v1/categories/{id}/name`, `/v1/categories/{id}/color` | Rename or recolor a category |
+| `GET` | `/v1/budgets`, `/v1/dashboard` | Read budgets or dashboard totals for a month |
+| `PUT` | `/v1/budgets/{month}/{category_id}` | Set a category budget for a month |
+| `GET`, `POST` | `/v1/loans`, `/v1/loans/{id}/repayments` | List or create loans and repayments |
+| `GET`, `POST` | `/v1/capture-credentials` | List or create capture keys |
+| `DELETE` | `/v1/capture-credentials/{id}` | Revoke a capture key |
+| `POST` | `/v1/capture-tests` | Test a capture credential |
+| `GET`, `POST` | `/v1/captures` | List capture events or submit a message |
+| `GET` | `/v1/captures/{id}`, `/v1/captures/{id}/message` | Read a capture or its original message |
+| `POST` | `/v1/captures/{id}/remarks`, `/v1/captures/{id}/dismiss` | Add remarks or dismiss a message needing attention |
+| `GET`, `PUT` | `/v1/reminders` | Read or update review reminder preferences |
+| `POST` | `/v1/reminders/verification`, `/v1/reminders/verification/confirm` | Send and confirm an email verification code |
 
-Authenticated API requests use bearer access tokens. Amounts use quoted integer strings in paise, so `"45000"` represents ₹450.00. Transaction and loan creation use idempotency keys for safe retries.
+Password session routes are available in local mode or when `AUTH_MODE=password`. Capture and Android device credentials are restricted to submission, connection tests, and remarks on captures created by that credential; an Android credential can also revoke itself. They cannot read transaction history. Creating an Android device credential requires an account access token.
+
+Amounts use quoted integer strings in paise, so `"45000"` represents ₹450.00. Transaction, loan, and capture submissions use idempotency keys for safe retries. The account email must be verified before review reminders can be enabled.
 
 ## Authentication
 
-Local users register with an email and password. Local access tokens last 10 minutes, and an HttpOnly refresh cookie lasts up to seven days. The app renews the access token using that cookie. Mobile browsers also use tab session storage for the access token. Signing out revokes the local session.
+With password authentication, users register with an email and a password of at least 12 characters. Passwords are stored as salted PBKDF2-SHA256 hashes. Access tokens last 10 minutes; an HttpOnly session cookie lasts up to seven days and is used to restore access. On mobile browsers the access token is also stored in tab session storage. Signing out revokes the server session.
 
-Production API authentication uses RS256 tokens from a configured identity provider. Provider signup, OAuth/PKCE callback handling, token renewal, and provider logout remain to be implemented.
+Production can alternatively verify RS256 tokens from an external identity provider. The frontend does not implement the full external-provider signup, OAuth callback, or token-renewal flow. Android sign-in creates a separate capture-only credential that remains valid until revoked or the user signs out on the device; it is not a long-lived account access token.
 
 ## Tests and validation
 
@@ -208,8 +228,7 @@ The backend test commands use Docker. See the [frontend README](frontend/README.
 
 ## Integrations and deployment
 
+- [Android companion](android/README.md) explains setup, SMS permissions, message filtering, and builds. The repository includes a [v1 debug APK](apk/v1/Spendora-Capture.apk).
 - [iOS Shortcuts setup](shortcuts/README.md) explains capture-key setup and the request flow.
-- [AWS](docs/hosting-aws.md), [Render](docs/hosting-render.md), and [Vercel](docs/hosting-vercel.md) guides describe deployment options.
-- [Capture and review notes](docs/capture-review-reminders.md) describe the intended review and reminder experience.
-
-Native SMS capture apps, reminder delivery, payment checkout, Excel import, and a distributable Shortcut template remain future work.
+- Review reminders use Resend and the verified email address on the user's account. Configure the reminder time and timezone in Settings.
+- [AWS](docs/hosting-aws.md), [Render](docs/hosting-render.md), and [Vercel](docs/hosting-vercel.md) guides describe deployment options. Check the authentication configuration above when using password mode; some deployment examples use an external identity provider.

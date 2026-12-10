@@ -1,5 +1,5 @@
 import type { Budget, Category, Transaction } from '../types';
-import { daysInMonth, relativeMonth } from './dates';
+import { daysInMonth, localToday, relativeMonth } from './dates';
 import { sumMoney } from './money';
 
 export function isCounted(transaction: Transaction): boolean {
@@ -15,6 +15,20 @@ export function expenseImpact(transaction: Transaction): number {
 
 export function monthTransactions(transactions: Transaction[], month: string): Transaction[] {
   return transactions.filter((transaction) => transaction.date.startsWith(`${month}-`));
+}
+
+export type ChartRange = 'week' | 'month' | 'all';
+// Weekly means the current Monday–Sunday in the workspace timezone.
+export function chartRangeTransactions(transactions: Transaction[], range: ChartRange, month: string, today = localToday()): Transaction[] {
+  if (range === 'all') return transactions;
+  if (range === 'month') return monthTransactions(transactions, month);
+  const day = new Date(`${today}T12:00:00Z`);
+  const offset = (day.getUTCDay() + 6) % 7;
+  day.setUTCDate(day.getUTCDate() - offset);
+  const start = day.toISOString().slice(0, 10);
+  day.setUTCDate(day.getUTCDate() + 6);
+  const end = day.toISOString().slice(0, 10);
+  return transactions.filter((transaction) => transaction.date >= start && transaction.date <= end);
 }
 
 export function totals(transactions: Transaction[]) {
