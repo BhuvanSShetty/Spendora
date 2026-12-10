@@ -278,6 +278,14 @@ func TestPostgreSQLAPI(t *testing.T) {
 		a, _ := testServer(t, pool)
 		b, _ := testServer(t, pool)
 		cat := decodeResponse[domain.Category](t, mustCall(t, a.URL, testToken, "POST", "/v1/categories", map[string]string{"name": "Food", "kind": "expense"}, nil, 201))
+		renamed := decodeResponse[domain.Category](t, mustCall(t, a.URL, testToken, "PUT", "/v1/categories/"+cat.ID+"/name", map[string]string{"name": " Groceries "}, nil, 200))
+		if renamed.Name != "Groceries" || renamed.ID != cat.ID {
+			t.Fatalf("unexpected renamed category: %+v", renamed)
+		}
+		mustCall(t, a.URL, testToken, "PUT", "/v1/categories/"+cat.ID+"/name", map[string]string{"name": "  "}, nil, 422)
+		other := decodeResponse[domain.Category](t, mustCall(t, a.URL, testToken, "POST", "/v1/categories", map[string]string{"name": "Transit", "kind": "expense"}, nil, 201))
+		mustCall(t, a.URL, testToken, "PUT", "/v1/categories/"+other.ID+"/name", map[string]string{"name": "groceries"}, nil, 409)
+		mustCall(t, b.URL, testToken, "PUT", "/v1/categories/"+cat.ID+"/name", map[string]string{"name": "Foreign"}, nil, 404)
 		input := domain.TransactionInput{CategoryID: &cat.ID, AmountMinor: 45000, Currency: "INR", Kind: "expense", TransactionDate: "2026-12-05", ReviewStatus: "confirmed"}
 		created := decodeResponse[domain.Transaction](t, mustCall(t, a.URL, testToken, "POST", "/v1/transactions", input, map[string]string{"Idempotency-Key": domain.NewID()}, 201))
 		mustCall(t, b.URL, testToken, "GET", "/v1/transactions/"+created.ID, nil, nil, 404)

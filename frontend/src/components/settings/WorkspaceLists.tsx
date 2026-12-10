@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Check, Landmark, Palette, Plus } from 'lucide-react';
+import { Check, Landmark, Palette, Pencil, Plus } from 'lucide-react';
 import type { Account, Category } from '../../types';
 import { useWorkspace } from '../../store/WorkspaceProvider';
 import { CategoryIcon, safeColor } from '../ui/CategoryIcon';
@@ -17,10 +17,10 @@ const categoryColors = [
   { name: 'Lime', value: '#b9d589' },
 ];
 
-type Editor = { kind: 'category'; category?: Category } | { kind: 'account' };
+type Editor = { kind: 'category'; category?: Category; mode?: 'name' | 'color' } | { kind: 'account' };
 
 export function WorkspaceLists({ section }: { section: 'categories' | 'accounts' }) {
-  const { data, createCategory, setCategoryColor, createAccount } = useWorkspace();
+  const { data, createCategory, renameCategory, setCategoryColor, createAccount } = useWorkspace();
   const [editor, setEditor] = useState<Editor | null>(null);
   const usedColors = new Set(data.categories.map((category) => category.color.toLowerCase()));
   const nextColor = (categoryColors.find((color) => !usedColors.has(color.value)) ??
@@ -33,9 +33,11 @@ export function WorkspaceLists({ section }: { section: 'categories' | 'accounts'
         {data.categories.map((category) => <div key={category.id}>
           <CategoryIcon category={category} small />
           <strong>{category.name}</strong>
-          <Badge>{category.kind}</Badge>
+          <Badge>{category.kind === 'expense' ? 'Expense' : 'Income'}</Badge>
+          <button type="button" className="icon-button" aria-label={`Edit name for ${category.name}`}
+            onClick={() => setEditor({ kind: 'category', category, mode: 'name' })}><Pencil size={16} /></button>
           <button type="button" className="icon-button" aria-label={`Change colour for ${category.name}`}
-            onClick={() => setEditor({ kind: 'category', category })}><Palette size={16} /></button>
+            onClick={() => setEditor({ kind: 'category', category, mode: 'color' })}><Palette size={16} /></button>
         </div>)}
         {!data.categories.length && <p className="form-note">Add a category to organise your transactions.</p>}
       </div>
@@ -49,21 +51,24 @@ export function WorkspaceLists({ section }: { section: 'categories' | 'accounts'
       <p className="form-note">These are labels for organising records. No bank connection is created.</p>
     </section>}
     {editor && <ListEditor editor={editor} defaultColor={nextColor} onClose={() => setEditor(null)}
-      onCategory={createCategory} onColor={setCategoryColor} onAccount={createAccount} />}
+      onCategory={createCategory} onRename={renameCategory} onColor={setCategoryColor} onAccount={createAccount} />}
   </>;
 }
 
-function ListEditor({ editor, defaultColor, onClose, onCategory, onColor, onAccount }: {
+function ListEditor({ editor, defaultColor, onClose, onCategory, onRename, onColor, onAccount }: {
   editor: Editor;
   defaultColor: string;
   onClose: () => void;
   onCategory: (input: Omit<Category, 'id'>) => Promise<void>;
+  onRename: (id: string, name: string) => Promise<void>;
   onColor: (id: string, color: string) => Promise<void>;
   onAccount: (input: Omit<Account, 'id'>) => Promise<void>;
 }) {
   const { kind } = editor;
   const existing = kind === 'category' ? editor.category : undefined;
-  const [name, setName] = useState('');
+  const editingName = kind === 'category' && !!existing && editor.mode === 'name';
+  const editingColor = kind === 'category' && !!existing && editor.mode === 'color';
+  const [name, setName] = useState(existing?.name ?? '');
   const [type, setType] = useState(kind === 'category' ? 'expense' : 'bank');
   const [color, setColor] = useState(existing ? safeColor(existing.color).toLowerCase() : defaultColor);
   const [reference, setReference] = useState('');
@@ -71,23 +76,25 @@ function ListEditor({ editor, defaultColor, onClose, onCategory, onColor, onAcco
   const [error, setError] = useState('');
   async function submit(event: FormEvent) {
     event.preventDefault(); setError('');
-    if (!existing && !name.trim()) { setError('Enter a name.'); return; }
+    if ((!existing || editingName) && !name.trim()) { setError('Enter a name.'); return; }
     setSaving(true);
     try {
-      if (existing) await onColor(existing.id, color);
+      if (editingName && existing) await onRename(existing.id, name.trim());
+      else if (editingColor && existing) await onColor(existing.id, color);
       else if (kind === 'category') await onCategory({ name: name.trim(), kind: type as Category['kind'], color });
       else await onAccount({ name: name.trim(), kind: type as Account['kind'], maskedReference: reference.trim() });
       onClose();
     } catch (error) { setError((error as Error).message); }
     finally { setSaving(false); }
   }
-  return <Modal title={existing ? `Colour for ${existing.name}` : kind === 'category' ? 'Add a category' : 'Add an account'} onClose={() => { if (!saving) onClose(); }}>
+  return <Modal title={editingName ? 'Edit category name' : existing ? `Colour for ${existing.name}` : kind === 'category' ? 'Add a category' : 'Add an account'} onClose={() => { if (!saving) onClose(); }}>
     <form className="form-stack" onSubmit={submit}>
-      {!existing && <><label>Name<input required maxLength={kind === 'category' ? 80 : 100} value={name} onChange={(event) => setName(event.target.value)} placeholder={kind === 'category' ? 'e.g. Food' : 'e.g. Everyday bank'} /></label>
+      {(!existing || editingName) && <label>Name<input required maxLength={kind === 'category' ? 80 : 100} value={name} onChange={(event) => setName(event.target.value)} placeholder={kind === 'category' ? 'e.g. Food' : 'e.g. Everyday bank'} /></label>}
+      {!existing && <>
       <label>Type<select value={type} onChange={(event) => setType(event.target.value)}>{kind === 'category' ? <><option value="expense">Expense</option><option value="income">Income</option></> : <><option value="bank">Bank</option><option value="credit_card">Credit card</option><option value="cash">Cash</option><option value="unknown">Other</option></>}</select></label></>}
-      {kind === 'category' ? <CategoryColorPicker value={color} onChange={setColor} /> : <label>Masked reference · optional<input maxLength={32} placeholder="e.g. •• 4821" value={reference} onChange={(event) => setReference(event.target.value)} /></label>}
+      {kind === 'category' && (!existing || editingColor) ? <CategoryColorPicker value={color} onChange={setColor} /> : kind === 'account' ? <label>Masked reference · optional<input maxLength={32} placeholder="e.g. •• 4821" value={reference} onChange={(event) => setReference(event.target.value)} /></label> : null}
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="modal-actions"><button type="button" className="button button-secondary" disabled={saving} onClick={onClose}>Cancel</button><button className="button button-primary" disabled={saving}>{saving ? 'Saving…' : existing ? 'Save colour' : `Add ${kind}`}</button></div>
+      <div className="modal-actions"><button type="button" className="button button-secondary" disabled={saving} onClick={onClose}>Cancel</button><button className="button button-primary" disabled={saving}>{saving ? 'Saving…' : editingName ? 'Save name' : existing ? 'Save colour' : `Add ${kind}`}</button></div>
     </form>
   </Modal>;
 }

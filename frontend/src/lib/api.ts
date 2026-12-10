@@ -240,6 +240,9 @@ export class ApiClient {
   createCategory(input: Omit<Category, 'id'>) {
     return this.request<Category>('/v1/categories', { method: 'POST', body: JSON.stringify({ name: input.name, kind: input.kind, color: input.color }) });
   }
+  renameCategory(id: string, name: string) {
+    return this.request<Category>(`/v1/categories/${id}/name`, { method: 'PUT', body: JSON.stringify({ name }) });
+  }
   setCategoryColor(id: string, color: string) {
     return this.request<Category>(`/v1/categories/${id}/color`, { method: 'PUT', body: JSON.stringify({ color }) });
   }

@@ -29,6 +29,13 @@ func (s *Repository) CreateCategory(ctx context.Context, userID string, c domain
 	return c, shared.Translate(err)
 }
 
+func (s *Repository) RenameCategory(ctx context.Context, userID, id, name string) (domain.Category, error) {
+	var c domain.Category
+	err := s.Pool.QueryRow(ctx, `UPDATE categories SET name=$3 WHERE user_id=$1 AND id=$2
+		RETURNING id::text,name,kind,color`, userID, id, name).Scan(&c.ID, &c.Name, &c.Kind, &c.Color)
+	return c, shared.Translate(err)
+}
+
 func (s *Repository) SetCategoryColor(ctx context.Context, userID, id, color string) (domain.Category, error) {
 	var c domain.Category
 	err := s.Pool.QueryRow(ctx, `UPDATE categories SET color=$3 WHERE user_id=$1 AND id=$2

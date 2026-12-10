@@ -39,6 +39,7 @@ interface WorkspaceContextValue {
   confirmTransaction: (transaction: Transaction, categoryId: string, remarks: string) => Promise<void>;
   saveBudget: (categoryId: string, limitMinor: number) => Promise<void>;
   createCategory: (input: Omit<Category, 'id'>) => Promise<void>;
+  renameCategory: (id: string, name: string) => Promise<void>;
   setCategoryColor: (id: string, color: string) => Promise<void>;
   createAccount: (input: Omit<Account, 'id'>) => Promise<void>;
   createCredential: (name: string) => Promise<string>;
@@ -222,6 +223,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     notify('Category added');
   }
 
+  async function renameCategory(id: string, name: string) {
+    const api = client.current;
+    if (!api) throw new Error('Sign in to your workspace first.');
+    const saved = await api.renameCategory(id, name);
+    if (client.current !== api) return;
+    setData((current) => ({
+      ...current,
+      categories: current.categories.map((item) => item.id === id ? saved : item),
+    }));
+    notify('Category name updated');
+  }
+
   async function setCategoryColor(id: string, color: string) {
     const api = client.current;
     if (!api) throw new Error('Sign in to your workspace first.');
@@ -261,7 +274,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     notify('Connection key revoked');
   }
 
-  return <WorkspaceContext.Provider value={{ data, density, setDensity, reminderApi: client.current, captureApi: client.current, loanApi: client.current, signedIn, restoringSession, sessionError, retrySession, month, setMonth, busy, connectedAt, toasts, notify, dismissToast: (id) => setToasts((items) => items.filter((item) => item.id !== id)), connect, disconnect, refresh, setDisplayName, saveTransaction, deleteTransaction, confirmTransaction, saveBudget, createCategory, setCategoryColor, createAccount, createCredential, revokeCredential }}>{children}</WorkspaceContext.Provider>;
+  return <WorkspaceContext.Provider value={{ data, density, setDensity, reminderApi: client.current, captureApi: client.current, loanApi: client.current, signedIn, restoringSession, sessionError, retrySession, month, setMonth, busy, connectedAt, toasts, notify, dismissToast: (id) => setToasts((items) => items.filter((item) => item.id !== id)), connect, disconnect, refresh, setDisplayName, saveTransaction, deleteTransaction, confirmTransaction, saveBudget, createCategory, renameCategory, setCategoryColor, createAccount, createCredential, revokeCredential }}>{children}</WorkspaceContext.Provider>;
 }
 
 export function useWorkspace() {

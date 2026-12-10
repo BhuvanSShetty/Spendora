@@ -58,6 +58,30 @@ func (h *Controller) Create(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusCreated, c)
 }
 
+func (h *Controller) Rename(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.PathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input struct {
+		Name string `json:"name"`
+	}
+	if !httpx.Decode(w, r, &input) {
+		return
+	}
+	input.Name = strings.TrimSpace(input.Name)
+	if len(input.Name) < 1 || len(input.Name) > 80 {
+		httpx.Error(w, http.StatusUnprocessableEntity, "invalid_category_name", "Supply a name between 1 and 80 characters.")
+		return
+	}
+	c, err := h.service.Rename(r.Context(), httpx.Actor(r).UserID, id, input.Name)
+	if err != nil {
+		h.responses.Fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, c)
+}
+
 func (h *Controller) SetColor(w http.ResponseWriter, r *http.Request) {
 	id, ok := httpx.PathID(w, r, "id")
 	if !ok {

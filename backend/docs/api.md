@@ -17,6 +17,7 @@ and provider redirects are not implemented in this version.
 | GET | `/health/cron` | Public reminder scheduler health; 503 when disabled, stale, or the latest run failed |
 | GET | `/v1/me` | Profile and capture capability |
 | GET / POST | `/v1/categories` | List/create categories |
+| PUT | `/v1/categories/{id}/name` | Rename an owned category |
 | GET / POST | `/v1/accounts` | List/create accounts |
 | GET / POST | `/v1/capture-credentials` | List metadata/create key; creation requires access |
 | DELETE | `/v1/capture-credentials/{id}` | Revoke a key |
@@ -50,6 +51,19 @@ Content-Type: application/json
 Kinds are `expense` or `income`. Duplicate names within a user's kind return 409.
 The response includes the category UUID. A transaction can only reference an owned,
 compatible category; refunds use expense categories and transfers have no category.
+
+```http
+PUT /v1/categories/{id}/name
+Authorization: Bearer USER_TOKEN
+Content-Type: application/json
+```
+
+```json
+{"name":"Groceries"}
+```
+
+Names are trimmed and must contain 1–80 characters. Renaming to a name already used
+by the same user for the same kind returns 409.
 
 ## Manual transaction
 

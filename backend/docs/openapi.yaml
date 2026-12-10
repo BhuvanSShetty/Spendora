@@ -60,6 +60,27 @@ paths:
       responses:
         '201': { $ref: '#/components/responses/Created' }
         default: { $ref: '#/components/responses/Error' }
+  /v1/categories/{id}/name:
+    put:
+      operationId: renameCategory
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+        default: { $ref: '#/components/responses/Error' }
   /v1/accounts:
     get:
       operationId: listAccounts

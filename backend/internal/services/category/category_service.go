@@ -11,6 +11,7 @@ import (
 type CategoryRepository interface {
 	Categories(context.Context, string) ([]domain.Category, error)
 	CreateCategory(context.Context, string, domain.Category) (domain.Category, error)
+	RenameCategory(context.Context, string, string, string) (domain.Category, error)
 	SetCategoryColor(context.Context, string, string, string) (domain.Category, error)
 }
 
@@ -35,6 +36,14 @@ func (s *CategoryService) Create(ctx context.Context, userID string, input domai
 		return domain.Category{}, domain.ErrInvalid
 	}
 	return s.repository.CreateCategory(ctx, userID, input)
+}
+
+func (s *CategoryService) Rename(ctx context.Context, userID, id, name string) (domain.Category, error) {
+	name = strings.TrimSpace(name)
+	if len(name) < 1 || len(name) > 80 {
+		return domain.Category{}, domain.ErrInvalid
+	}
+	return s.repository.RenameCategory(ctx, userID, id, name)
 }
 
 func (s *CategoryService) SetColor(ctx context.Context, userID, id, color string) (domain.Category, error) {
