@@ -1517,12 +1517,14 @@ select {
   backdrop-filter:blur(16px);
   border:1px solid var(--border);
   border-radius:15px;
-  width:490px;
+  width:min(490px,calc(100vw - 32px));
+  min-width:0;
   max-width:calc(100vw - 32px);
   max-height:calc(100dvh - 40px);
   padding:0;
   box-shadow:0 24px 120px rgb(0 0 0 / 0.24);
   color:var(--ink);
+  overflow-x:hidden;
   overscroll-behavior:contain
 }
 
@@ -1532,6 +1534,8 @@ select {
 }
 
 .modal-inner {
+  width:100%;
+  min-width:0;
   padding:27px
 }
 
@@ -1565,6 +1569,8 @@ select {
 .form-stack {
   display:flex;
   flex-direction:column;
+  width:100%;
+  min-width:0;
   gap:17px
 }
 
@@ -1592,6 +1598,72 @@ select {
 
 .form-stack select {
   padding-right:31px
+}
+
+.budget-category-field {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  min-width:0;
+  color:var(--muted);
+  font-size:12px;
+  font-weight:500
+}
+
+.budget-category-trigger {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  min-height:41px;
+  padding:11px 12px;
+  border:1px solid var(--border);
+  border-radius:7px;
+  background-color:var(--surface);
+  color:var(--muted);
+  font-size:13px;
+  line-height:1.5;
+  text-align:left
+}
+
+.budget-category-trigger > span {
+  min-width:0;
+  overflow-wrap:anywhere
+}
+
+.budget-category-options {
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  padding:6px;
+  border:1px solid var(--border);
+  border-radius:7px;
+  background:var(--surface)
+}
+
+.form-stack .budget-category-option {
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  gap:9px;
+  padding:8px;
+  border-radius:5px;
+  cursor:pointer
+}
+
+.budget-category-option input {
+  width:16px;
+  height:16px;
+  min-height:16px;
+  margin:0;
+  padding:0;
+  accent-color:var(--focus)
+}
+
+.budget-category-option span {
+  color:var(--ink);
+  font-size:13px
 }
 
 .form-row {
