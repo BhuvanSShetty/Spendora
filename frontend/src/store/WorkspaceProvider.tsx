@@ -16,6 +16,7 @@ interface WorkspaceContextValue {
   data: WorkspaceData;
   density: Density;
   setDensity: (density: Density) => void;
+  reminderApi: Pick<ApiClient, 'getReminder' | 'saveReminder' | 'sendReminderVerification' | 'confirmReminderVerification'> | null;
   loanApi: Pick<ApiClient, 'listLoans' | 'createLoan' | 'listLoanRepayments' | 'recordLoanRepayment'> | null;
   signedIn: boolean;
   restoringSession: boolean;
@@ -259,7 +260,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     notify('Connection key revoked');
   }
 
-  return <WorkspaceContext.Provider value={{ data, density, setDensity, loanApi: client.current, signedIn, restoringSession, sessionError, retrySession, month, setMonth, busy, connectedAt, toasts, notify, dismissToast: (id) => setToasts((items) => items.filter((item) => item.id !== id)), connect, disconnect, refresh, setDisplayName, saveTransaction, deleteTransaction, confirmTransaction, saveBudget, createCategory, setCategoryColor, createAccount, createCredential, revokeCredential }}>{children}</WorkspaceContext.Provider>;
+  return <WorkspaceContext.Provider value={{ data, density, setDensity, reminderApi: client.current, loanApi: client.current, signedIn, restoringSession, sessionError, retrySession, month, setMonth, busy, connectedAt, toasts, notify, dismissToast: (id) => setToasts((items) => items.filter((item) => item.id !== id)), connect, disconnect, refresh, setDisplayName, saveTransaction, deleteTransaction, confirmTransaction, saveBudget, createCategory, setCategoryColor, createAccount, createCredential, revokeCredential }}>{children}</WorkspaceContext.Provider>;
 }
 
 export function useWorkspace() {

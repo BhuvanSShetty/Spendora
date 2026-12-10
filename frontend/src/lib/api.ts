@@ -116,6 +116,11 @@ export class ApiClient {
     } finally { window.clearTimeout(timeout); }
   }
 
+  getReminder() { return this.request<{enabled: boolean; time: string; timezone: string; email: string; email_verified: boolean}>('/v1/reminders'); }
+  saveReminder(input: {enabled: boolean; time: string; timezone: string}) { return this.request<{enabled: boolean; time: string; timezone: string; email: string; email_verified: boolean}>('/v1/reminders', {method: 'PUT', body: JSON.stringify(input)}); }
+  sendReminderVerification() { return this.request<{status: string}>('/v1/reminders/verification', {method: 'POST'}); }
+  confirmReminderVerification(code: string) { return this.request<{enabled: boolean; time: string; timezone: string; email: string; email_verified: boolean}>('/v1/reminders/verification/confirm', {method: 'POST', body: JSON.stringify({code})}); }
+
   signInStatus() {
     return this.request<{ local: boolean }>('/v1/auth/status');
   }

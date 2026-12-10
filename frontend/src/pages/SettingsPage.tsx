@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Check, Download, LogOut, Pencil } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceProvider';
@@ -9,7 +9,27 @@ import { WorkspaceLists } from '../components/settings/WorkspaceLists';
 
 export function SettingsPage() {
   const { data } = useWorkspace();
-  return <div className="page-content"><PageHeading title="Your workspace, your way" description="A few preferences to make Spendora feel a little more like you." /><div className="settings-grid"><WorkspaceLists /><PersonalWorkspace /><TransactionDensity /><section className="card settings-card"><CardHeading title="Your data" description="Export a copy of your records." /><div className="settings-action"><div><strong>Export your transactions</strong><p>All loaded months, with dates, categories, amounts, and remarks.</p></div><button className="button button-secondary" onClick={() => exportTransactions(data.transactions, data.categories, 'all-months')}><Download size={16} />Export CSV</button></div></section><section className="card settings-card"><CardHeading title="Review, on your terms" description="Capture first. Add context when you have time." /><div className="preference-note"><span className="preference-icon">☾</span><div><h3>An evening moment of clarity</h3><p>The review inbox keeps every unreviewed transaction together. You can finish them here at any time.</p><Badge>Reminder delivery coming later</Badge></div></div><p className="form-note">No notifications are scheduled by this website yet. Immediate prompts and evening reminders will be connected through the mobile app and reminder service.</p></section></div></div>;
+  return <div className="page-content"><PageHeading title="Your workspace, your way" description="A few preferences to make Spendora feel a little more like you." /><div className="settings-grid"><WorkspaceLists /><PersonalWorkspace /><TransactionDensity /><section className="card settings-card"><CardHeading title="Your data" description="Export a copy of your records." /><div className="settings-action"><div><strong>Export your transactions</strong><p>All loaded months, with dates, categories, amounts, and remarks.</p></div><button className="button button-secondary" onClick={() => exportTransactions(data.transactions, data.categories, 'all-months')}><Download size={16} />Export CSV</button></div></section><ReviewReminders /></div></div>;
+}
+
+
+type Reminder = {enabled: boolean; time: string; timezone: string; email: string; email_verified: boolean};
+function ReviewReminders() {
+  const { reminderApi } = useWorkspace();
+  const [pref, setPref] = useState<Reminder | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  useEffect(() => { let active = true; if (reminderApi) reminderApi.getReminder().then((p) => { if (active) setPref(p); }).catch((e: Error) => { if (active) setMessage(e.message); }); return () => {active = false}; }, [reminderApi]);
+  async function sendCode() { if (!reminderApi || busy) return; setBusy(true); setMessage(''); try {await reminderApi.sendReminderVerification(); setMessage('Verification code sent. Check your email.');} catch(e) {setMessage((e as Error).message)} finally {setBusy(false)} }
+  async function verify(e: FormEvent) { e.preventDefault(); if (!reminderApi || busy) return; setBusy(true); setMessage(''); try {setPref(await reminderApi.confirmReminderVerification(code)); setCode(''); setMessage('Email verified. You can now enable reminders.')} catch(e) {setMessage((e as Error).message)} finally {setBusy(false)} }
+  async function save(e: FormEvent) {e.preventDefault(); if (!reminderApi || !pref || busy) return; setBusy(true);setMessage('');try {setPref(await reminderApi.saveReminder({enabled:pref.enabled,time:pref.time,timezone:pref.timezone}));setMessage('Reminder settings saved.')}catch(e){setMessage((e as Error).message)}finally{setBusy(false)}}
+  return <section className="card settings-card"><CardHeading title="Review reminders" description="Get an email when transactions still need review." />
+    {!pref && <p>{message || 'Loading reminder settings…'}</p>}
+    {pref && <><p>Send to <strong>{pref.email || 'your account email'}</strong></p>
+      {!pref.email_verified && <div className="form-stack"><p>Verify your email before enabling reminders.</p><button type="button" className="button button-secondary" onClick={sendCode} disabled={busy || !pref.email}>Send verification code</button><form onSubmit={verify} className="form-stack"><label>Verification code<input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={8} placeholder="8-digit code" /></label><button className="button button-secondary" disabled={busy || code.length !== 8}>Verify email</button></form></div>}
+      <form onSubmit={save} className="form-stack"><label><input type="checkbox" checked={pref.enabled} disabled={!pref.email_verified || busy} onChange={(e)=>setPref({...pref,enabled:e.target.checked})} /> Email me daily reminders</label><label>Reminder time<input type="time" value={pref.time} required onChange={(e)=>setPref({...pref,time:e.target.value})} /></label><label>Timezone<input value={pref.timezone} required onChange={(e)=>setPref({...pref,timezone:e.target.value})} /></label><button className="button button-primary" disabled={busy}>Save reminder</button></form>
+      <p className="form-note">Only sent when transactions need review. On the free hosting plan, delivery can be delayed while the server is asleep.</p></>}{message && pref && <p role="status" className="form-note">{message}</p>}</section>;
 }
 
 
