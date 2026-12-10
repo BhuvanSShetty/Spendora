@@ -9,7 +9,12 @@ import { WorkspaceLists } from '../components/settings/WorkspaceLists';
 
 export function SettingsPage() {
   const { data } = useWorkspace();
-  return <div className="page-content"><PageHeading title="Your workspace, your way" description="A few preferences to make Spendora feel a little more like you." /><div className="settings-grid"><WorkspaceLists /><PersonalWorkspace /><TransactionDensity /><section className="card settings-card"><CardHeading title="Your data" description="Export a copy of your records." /><div className="settings-action"><div><strong>Export your transactions</strong><p>All loaded months, with dates, categories, amounts, and remarks.</p></div><button className="button button-secondary" onClick={() => exportTransactions(data.transactions, data.categories, 'all-months')}><Download size={16} />Export CSV</button></div></section><ReviewReminders /></div></div>;
+  return <div className="page-content"><PageHeading title="Your workspace, your way" description="A few preferences to make Spendora feel a little more like you." />
+    <div className="settings-grid">
+      <div className="settings-column"><WorkspaceLists section="categories" /><PersonalWorkspace /><section className="card settings-card"><CardHeading title="Your data" description="Export a copy of your records." /><div className="settings-action"><div><strong>Export your transactions</strong><p>All loaded months, with dates, categories, amounts, and remarks.</p></div><button className="button button-secondary" onClick={() => exportTransactions(data.transactions, data.categories, 'all-months')}><Download size={16} />Export CSV</button></div></section></div>
+      <div className="settings-column"><WorkspaceLists section="accounts" /><TransactionDensity /><ReviewReminders /></div>
+    </div>
+  </div>;
 }
 
 

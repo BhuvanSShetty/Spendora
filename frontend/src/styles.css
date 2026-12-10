@@ -2461,6 +2461,7 @@ select {
 .uncategorised-budget > p { color: var(--muted); font-size: 14px; line-height: 1.8; margin: 14px 0; }
 .workspace-list { display: flex; flex-direction: column; gap: 14px; padding: 23px 0; }
 .settings-grid { align-items: start; }
+.settings-column { display: flex; flex-direction: column; min-width: 0; gap: 22px; }
 .workspace-list > div { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
 .workspace-list strong { font-weight: 550; }
 .workspace-list .badge { margin-left: auto; }

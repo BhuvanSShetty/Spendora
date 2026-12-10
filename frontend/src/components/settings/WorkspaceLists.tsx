@@ -19,7 +19,7 @@ const categoryColors = [
 
 type Editor = { kind: 'category'; category?: Category } | { kind: 'account' };
 
-export function WorkspaceLists() {
+export function WorkspaceLists({ section }: { section: 'categories' | 'accounts' }) {
   const { data, createCategory, setCategoryColor, createAccount } = useWorkspace();
   const [editor, setEditor] = useState<Editor | null>(null);
   const usedColors = new Set(data.categories.map((category) => category.color.toLowerCase()));
@@ -27,7 +27,7 @@ export function WorkspaceLists() {
     categoryColors[data.categories.length % categoryColors.length]).value;
 
   return <>
-    <section className="card settings-card">
+    {section === 'categories' && <section className="card settings-card">
       <CardHeading title="Your categories" description="Organise expenses and income in a way that works for you." action={<button className="icon-button" aria-label="Add category" onClick={() => setEditor({ kind: 'category' })}><Plus size={19} /></button>} />
       <div className="workspace-list">
         {data.categories.map((category) => <div key={category.id}>
@@ -39,15 +39,15 @@ export function WorkspaceLists() {
         </div>)}
         {!data.categories.length && <p className="form-note">Add a category to organise your transactions.</p>}
       </div>
-    </section>
-    <section className="card settings-card">
+    </section>}
+    {section === 'accounts' && <section className="card settings-card">
       <CardHeading title="Your accounts" description="Track where you spend without storing full account numbers." action={<button className="button button-secondary small-button" onClick={() => setEditor({ kind: 'account' })}><Plus size={16} />Add account</button>} />
       <div className="workspace-list">
         {data.accounts.map((account) => <div key={account.id}><Landmark size={19} /><span><strong>{account.name}</strong><small>{account.kind.replace('_', ' ')}{account.maskedReference ? ` · ${account.maskedReference}` : ''}</small></span></div>)}
         {!data.accounts.length && <p className="form-note">Add a bank, card, or cash account. You can also record expenses without an account.</p>}
       </div>
       <p className="form-note">These are labels for organising records. No bank connection is created.</p>
-    </section>
+    </section>}
     {editor && <ListEditor editor={editor} defaultColor={nextColor} onClose={() => setEditor(null)}
       onCategory={createCategory} onColor={setCategoryColor} onAccount={createAccount} />}
   </>;
