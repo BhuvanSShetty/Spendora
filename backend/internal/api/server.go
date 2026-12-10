@@ -41,6 +41,8 @@ type Server struct {
 	logger       *slog.Logger
 	localUserID  string
 	limiter      *Limiter
+	schedulerMu  sync.RWMutex
+	schedulerRun reminderSchedulerRun
 }
 
 func New(c config.Config, db *store.Store, cipher *secure.Cipher, logger *slog.Logger, localUserID string) *Server {
@@ -86,6 +88,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		writeJSON(w, 200, map[string]string{"status": "ready"})
 	})
+	root.HandleFunc("GET /health/cron", s.reminderSchedulerHealth)
 	root.HandleFunc("GET /v1/auth/status", s.signInStatus)
 	root.Handle("POST /v1/android/session", s.authenticate(http.HandlerFunc(s.createAndroidSession)))
 	root.Handle("DELETE /v1/android/session", s.authenticate(http.HandlerFunc(s.revokeAndroidSession)))

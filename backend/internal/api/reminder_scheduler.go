@@ -19,9 +19,20 @@ type reminderPayload struct {
 	Text    string `json:"text"`
 }
 
+const reminderSchedulerInterval = 5 * time.Minute
+
+type reminderSchedulerRun struct {
+	at      time.Time
+	succeed bool
+}
+
 // RunReminderScheduler stops with the server. A free Render instance can sleep,
 // so scheduled reminders may be delayed until it wakes up again.
 func (s *Server) RunReminderScheduler(ctx context.Context, logger *slog.Logger) {
+	if os.Getenv("IS_RENDER") != "true" {
+		logger.Info("review reminder scheduler disabled: IS_RENDER is not true")
+		return
+	}
 	if os.Getenv("RESEND_API_KEY") == "" || os.Getenv("REMINDER_FROM_EMAIL") == "" || os.Getenv("APP_PUBLIC_URL") == "" {
 		logger.Info("review reminders disabled: mail configuration missing")
 		return
@@ -29,12 +40,16 @@ func (s *Server) RunReminderScheduler(ctx context.Context, logger *slog.Logger) 
 	run := func() {
 		c, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
-		if err := s.runReviewReminders(c); err != nil {
+		err := s.runReviewReminders(c)
+		s.schedulerMu.Lock()
+		s.schedulerRun = reminderSchedulerRun{at: time.Now(), succeed: err == nil}
+		s.schedulerMu.Unlock()
+		if err != nil {
 			logger.Error("review reminder processing failed", "reason", err.Error())
 		}
 	}
 	run()
-	ticker := time.NewTicker(3 * time.Minute)
+	ticker := time.NewTicker(reminderSchedulerInterval)
 	defer ticker.Stop()
 	for {
 		select {
@@ -44,6 +59,24 @@ func (s *Server) RunReminderScheduler(ctx context.Context, logger *slog.Logger) 
 			run()
 		}
 	}
+}
+
+func (s *Server) reminderSchedulerHealth(w http.ResponseWriter, _ *http.Request) {
+	if os.Getenv("IS_RENDER") != "true" {
+		writeError(w, http.StatusServiceUnavailable, "scheduler_disabled", "Reminder scheduler is disabled.")
+		return
+	}
+	s.schedulerMu.RLock()
+	lastRun := s.schedulerRun
+	s.schedulerMu.RUnlock()
+	if lastRun.at.IsZero() || !lastRun.succeed || time.Since(lastRun.at) > 2*reminderSchedulerInterval {
+		writeError(w, http.StatusServiceUnavailable, "scheduler_unhealthy", "Reminder scheduler has not completed successfully recently.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{
+		"status":   "healthy",
+		"last_run": lastRun.at.UTC().Format(time.RFC3339),
+	})
 }
 
 func (s *Server) runReviewReminders(ctx context.Context) error {

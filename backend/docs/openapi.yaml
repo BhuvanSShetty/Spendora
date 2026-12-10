@@ -4,8 +4,8 @@ info:
   version: 0.1.0
   description: >-
     Initial source-only backend contract. Bearer authentication only. Capture keys
-    have restricted scope. No signup, payments, imports, device sync, or reminder
-    endpoints are implemented yet. Money is represented as integer strings in paise.
+    have restricted scope. No signup, payments, imports, or device sync are
+    implemented yet. Money is represented as integer strings in paise.
 servers:
   - url: http://localhost:8080
 security:
@@ -20,6 +20,13 @@ paths:
   /health/ready:
     get:
       operationId: readiness
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/OK' }
+        '503': { $ref: '#/components/responses/Error' }
+  /health/cron:
+    get:
+      operationId: reminderSchedulerHealth
       security: []
       responses:
         '200': { $ref: '#/components/responses/OK' }

@@ -14,6 +14,7 @@ and provider redirects are not implemented in this version.
 | --- | --- | --- |
 | GET | `/health/live` | Public process health |
 | GET | `/health/ready` | Public DB readiness |
+| GET | `/health/cron` | Public reminder scheduler health; 503 when disabled, stale, or the latest run failed |
 | GET | `/v1/me` | Profile and capture capability |
 | GET / POST | `/v1/categories` | List/create categories |
 | GET / POST | `/v1/accounts` | List/create accounts |

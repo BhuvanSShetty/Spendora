@@ -12,12 +12,14 @@ import (
 )
 
 func TestAuthenticationAndOriginFailClosed(t *testing.T) {
+	t.Setenv("IS_RENDER", "false")
 	s:=New(config.Config{Environment:"local",DevAccessToken:"local-development-token-change-before-sharing",CORSOrigins:[]string{"http://localhost:3000"}},nil,nil,slog.New(slog.NewTextHandler(io.Discard,nil)),"")
 	for _,tc:=range []struct{path,origin,token string;want int}{
 		{"/v1/me","","",http.StatusUnauthorized},
 		{"/v1/me","","wrong-token",http.StatusUnauthorized},
 		{"/v1/me","http://attacker.example","",http.StatusForbidden},
 		{"/health/live","","",http.StatusOK},
+		{"/health/cron","","",http.StatusServiceUnavailable},
 	} {
 		r:=httptest.NewRequest(http.MethodGet,tc.path,nil)
 		if tc.origin!="" { r.Header.Set("Origin",tc.origin) }

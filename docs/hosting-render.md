@@ -85,6 +85,7 @@ JWT_ISSUER=https://YOUR_IDENTITY_ISSUER/
 JWT_AUDIENCE=YOUR_API_RESOURCE_AUDIENCE
 JWT_PUBLIC_KEY_FILE=/etc/secrets/jwt_public_key.pem
 CORS_ORIGINS=https://YOUR_FRONTEND_HOST
+IS_RENDER=true
 ```
 
 Replace the placeholders with real settings. Add a Secret File named
@@ -110,6 +111,10 @@ https://YOUR_API_SERVICE.onrender.com/health/ready
 
 Both should return 200. A readiness failure with a successful migration usually
 means the runtime URL, network access, TLS, or role permissions need attention.
+When reminder email configuration is complete, `/health/cron` reports whether the
+internal reminder scheduler has completed successfully recently. Poll it from an
+external monitor every five minutes; keep Render's service health check on
+`/health/ready`. See [review reminder setup](review-reminder-setup.md).
 
 ## 4. Host the React UI on Render
 
