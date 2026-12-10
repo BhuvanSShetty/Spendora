@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Transaction } from '../types';
-import { breakdown, budgetRows, monthTransactions, totals, trend } from './analytics';
+import { allTimeTrend, breakdown, budgetRows, monthTransactions, totals, trend } from './analytics';
 import { formatMoney, parseMoney, sumMoney } from './money';
 import { relativeMonth, validDate } from './dates';
 import { buildTransactionsCSV } from './export';
@@ -75,6 +75,21 @@ describe('spending and budgets', () => {
     expect(relativeMonth('2026-01', -1)).toBe('2025-12');
     expect(validDate('2026-02-30')).toBe(false);
     expect(validDate('2028-02-29')).toBe(true);
+  });
+
+  it('builds a continuous monthly trend across all recorded dates', () => {
+    const points = allTimeTrend([
+      expense({ date: '2025-11-30', amountMinor: 4000 }),
+      expense({ date: '2026-01-02', amountMinor: 10000 }),
+      expense({ date: '2026-01-20', amountMinor: 2000, kind: 'refund' }),
+      expense({ date: '2026-02-05', amountMinor: 5000, reviewStatus: 'excluded' }),
+      expense({ date: '2026-03-05', kind: 'income' }),
+    ]);
+
+    expect(points.map((point) => point.current)).toEqual([40, 0, 80, 0, 0]);
+    expect(points[0].label).toContain('2025');
+    expect(points.at(-1)?.label).toContain('2026');
+    expect(allTimeTrend([])).toEqual([]);
   });
 });
 

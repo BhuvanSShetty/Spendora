@@ -63,6 +63,27 @@ export function trend(transactions: Transaction[], month: string, granularity: '
   }));
 }
 
+export function allTimeTrend(transactions: Transaction[]) {
+  const monthTotals = new Map<string, bigint>();
+  for (const transaction of transactions) {
+    const month = transaction.date.slice(0, 7);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) continue;
+    monthTotals.set(month, (monthTotals.get(month) ?? 0n) + BigInt(expenseImpact(transaction)));
+  }
+  const months = [...monthTotals.keys()].sort();
+  const firstMonth = months[0];
+  const lastMonth = months.at(-1);
+  if (!firstMonth || !lastMonth) return [];
+  const points: { label: string; current: number }[] = [];
+  for (let month = firstMonth; month <= lastMonth; month = relativeMonth(month, 1)) {
+    points.push({
+      label: new Date(`${month}-01T12:00:00Z`).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' }),
+      current: Number(monthTotals.get(month) ?? 0n) / 100,
+    });
+  }
+  return points;
+}
+
 export function budgetRows(transactions: Transaction[], categories: Category[], budgets: Budget[], month: string) {
   const amounts = breakdown(monthTransactions(transactions, month), categories);
   return categories.filter((c) => c.kind === 'expense').map((category) => {
