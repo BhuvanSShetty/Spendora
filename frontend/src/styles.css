@@ -2370,6 +2370,89 @@ select {
 .excluded-row .transaction-title strong { text-decoration: line-through; }
 .form-stack .checkbox-label { flex-direction: row; align-items: center; line-height: 1.6; }
 .form-stack .checkbox-label input { width: 18px; height: 18px; min-height: 18px; accent-color: var(--accent); flex-shrink: 0; }
+
+.reminder-recipient {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+.reminder-icon {
+  display: grid;
+  flex: 0 0 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--surface-strong);
+}
+.reminder-recipient > div { min-width: 0; flex: 1; }
+.reminder-recipient > div span, .reminder-recipient strong { display: block; }
+.reminder-recipient > div span { margin-bottom: 4px; color: var(--muted); font-size: 12px; }
+.reminder-recipient strong { color: var(--ink); font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }
+.reminder-verified { display: inline-flex; align-items: center; gap: 4px; color: var(--green); font-size: 11px; white-space: nowrap; }
+.reminder-loading, .reminder-verification p { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.reminder-loading { margin-top: 24px; }
+.reminder-verification { margin-bottom: 20px; padding: 16px; border: 1px solid var(--border); border-radius: 10px; }
+.reminder-verification .button { align-self: flex-start; }
+.reminder-form { gap: 19px; }
+.form-stack .reminder-toggle {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  cursor: pointer;
+}
+.reminder-toggle-copy { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+.reminder-toggle-copy > span { display: grid; gap: 5px; }
+.reminder-toggle-copy strong { color: var(--ink); font-size: 13px; font-weight: 550; }
+.reminder-toggle-copy small { color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.5; }
+.form-stack .reminder-toggle input {
+  appearance: none;
+  position: relative;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-strong);
+  cursor: pointer;
+  transition: background-color var(--motion-ui) var(--motion-ease);
+}
+.form-stack .reminder-toggle input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform var(--motion-ui) var(--motion-ease), background-color var(--motion-ui) var(--motion-ease);
+}
+.form-stack .reminder-toggle input:checked { background: var(--green); border-color: var(--green); }
+.form-stack .reminder-toggle input:checked::after { transform: translateX(18px); background: #14241b; }
+.form-stack .reminder-toggle input:disabled { opacity: .45; cursor: not-allowed; }
+.reminder-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.reminder-fields label { min-width: 0; }
+.reminder-note { margin: 0; line-height: 1.6; }
+.reminder-actions { display: flex; justify-content: flex-start; }
+.reminder-status { margin: 16px 0 0; color: var(--ink); font-size: 13px; line-height: 1.5; }
+@media (max-width: 480px) {
+  .reminder-fields { grid-template-columns: 1fr; }
+  .reminder-recipient { flex-wrap: wrap; }
+  .reminder-verified { margin-left: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .form-stack .reminder-toggle input, .form-stack .reminder-toggle input::after { transition: none; }
+}
 .shortcut-example { margin-top: 18px; color: var(--muted); font-size: 14px; }
 .shortcut-example summary { cursor: pointer; padding: 7px 0; font-weight: 600; }
 .shortcut-example pre { overflow-x: auto; background: var(--surface-soft); border: 1px solid var(--border); padding: 14px; border-radius: 8px; font-size: 12px; line-height: 1.8; }
