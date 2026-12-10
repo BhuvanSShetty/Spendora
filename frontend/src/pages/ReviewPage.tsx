@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, CheckCheck, Clock3, Inbox, Loader2 } from 'lucide-react';
+import { ArrowRight, Check, CheckCheck, ChevronDown, ChevronUp, Clock3, Inbox, Loader2, MessageSquareText, ShieldCheck, Sparkles }  from 'lucide-react';
 import type { CaptureSummary, Transaction } from '../types';
 import { useWorkspace } from '../store/WorkspaceProvider';
 import { formatMoney } from '../lib/money';
@@ -10,10 +10,27 @@ import { Badge, EmptyState, PageHeading } from '../components/ui/Shared';
 export function ReviewPage() {
   const { data } = useWorkspace();
   const [deferred, setDeferred] = useState<string[]>([]);
+  const [section, setSection] = useState<'transactions' | 'messages'>('transactions');
   const pending = data.transactions.filter((item) => item.reviewStatus === 'needs_review').sort((a, b) => b.date.localeCompare(a.date));
   const visible = pending.filter((item) => !deferred.includes(item.id));
   const needingDetails = data.captures.filter((item) => item.status === 'needs_input');
-  return <div className="page-content"><PageHeading eyebrow="CAPTURE NOW. ADD CONTEXT LATER." title="A little detail makes a difference" description="Review saved transactions and check messages that need attention." action={<Badge tone={pending.length ? 'amber' : 'green'}>{pending.length ? `${pending.length} to review` : 'No transactions pending'}</Badge>} /><div className="review-intro"><span><Inbox size={21} /></span><div><strong>Your time, your pace.</strong><p>Review includes pending items from every month. Choosing “Later” keeps them saved and brings them back on your next visit.</p></div></div>{needingDetails.length > 0 && <section className="capture-review-section"><h2>Messages needing attention ({needingDetails.length})</h2><p>These messages were received, but Spendora could not confidently create a transaction. Open each message to check it, then clear it when you’re done.</p><div className="review-card-grid">{needingDetails.map((capture) => <CaptureCard key={capture.id} capture={capture} />)}</div></section>}{visible.length ? <div className="review-card-grid">{visible.map((transaction) => <ReviewCard key={transaction.id} transaction={transaction} onLater={() => setDeferred((items) => [...items, transaction.id])} />)}</div> : <section className="card"><EmptyState icon={<CheckCheck size={30} />} title={pending.length ? 'Ready whenever you are' : needingDetails.length ? 'Your transaction reviews are complete' : 'You’re all caught up'} description={pending.length ? `${pending.length} transactions are safely saved for later.` : needingDetails.length ? 'The messages above still need manual details.' : 'Every saved transaction has been reviewed. Your next expenses will appear here.'} action={pending.length ? <button className="button button-primary" onClick={() => setDeferred([])}>Show deferred transactions</button> : undefined} /></section>}{deferred.length > 0 && visible.length > 0 && <button className="text-button deferred-button" onClick={() => setDeferred([])}>Show deferred transactions</button>}</div>;
+
+  return <div className="page-content">
+    <PageHeading eyebrow="CAPTURE NOW. ADD CONTEXT LATER." title="Your review inbox" description="A little attention today, a clearer picture tomorrow." />
+    <nav className="review-section-nav" aria-label="Review inbox sections">
+      <button type="button" className={`review-section-tab ${section === 'transactions' ? 'is-active' : ''}`} aria-pressed={section === 'transactions'} onClick={() => setSection('transactions')}><Inbox size={18} /><span>Transactions</span><span className="review-section-count">{pending.length}</span></button>
+      <button type="button" className={`review-section-tab ${section === 'messages' ? 'is-active' : ''}`} aria-pressed={section === 'messages'} onClick={() => setSection('messages')}><MessageSquareText size={18} /><span>Captured messages</span><span className={`review-section-count ${needingDetails.length ? 'has-items' : ''}`}>{needingDetails.length}</span></button>
+    </nav>
+    {section === 'transactions' ? <>
+      <div className="review-intro"><span><Inbox size={21} /></span><div><strong>Your time, your pace.</strong><p>Review includes pending items from every month. Choosing “Later” keeps them saved for your next visit.</p></div></div>
+      {visible.length ? <div className="review-card-grid">{visible.map((transaction) => <ReviewCard key={transaction.id} transaction={transaction} onLater={() => setDeferred((items) => [...items, transaction.id])} />)}</div> : <section className="card"><EmptyState icon={<CheckCheck size={30} />} title={pending.length ? 'Ready whenever you are' : 'No transactions to review'} description={pending.length ? `${pending.length} transactions are safely saved for later.` : 'Your reviewed transactions are all up to date.'} action={pending.length ? <button className="button button-primary" onClick={() => setDeferred([])}>Show deferred transactions</button> : undefined} /></section>}
+      {deferred.length > 0 && visible.length > 0 && <button className="text-button deferred-button" onClick={() => setDeferred([])}>Show deferred transactions</button>}
+    </> : <section className="capture-review-section" aria-label="Captured messages">
+      <div className="capture-section-header"><div className="capture-section-icon"><MessageSquareText size={21} /></div><div><span className="capture-kicker">YOUR CAPTURE INBOX</span><h2>Messages to look into</h2><p>These messages arrived safely, but need a closer look before they can become transactions.</p></div><div className="capture-section-total"><strong>{needingDetails.length}</strong><span>{needingDetails.length === 1 ? 'message' : 'messages'}</span></div></div>
+      {needingDetails.length ? <div className="capture-message-list">{needingDetails.map((capture) => <CaptureCard key={capture.id} capture={capture} />)}</div> : <div className="capture-empty"><span><Sparkles size={22} /></span><div><strong>Nothing needs a closer look</strong><p>Any messages Spendora can’t recognize will appear here.</p></div></div>}
+      <div className="capture-privacy"><ShieldCheck size={16} /> Messages are only visible to your signed-in account.</div>
+    </section>}
+  </div>;
 }
 
 function ReviewCard({ transaction, onLater }: { transaction: Transaction; onLater: () => void }) {
@@ -68,5 +85,10 @@ function CaptureCard({ capture }: { capture: CaptureSummary }) {
   catch { notify('Message cleared', 'Refresh the page to update the list.', 'success'); }
   finally { setBusy(false); }
  }
- return <article className="card review-card"><div className="review-card-top"><Badge tone="amber">Needs attention</Badge><span>{new Date(capture.receivedAt).toLocaleString()}</span></div><p>{captureReasons[capture.reason] ?? 'Spendora could not confidently identify this transaction.'}</p>{message ? <><p><strong>From: {message.sender}</strong></p><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.message}</p><p className="form-note">If this is an expense, add it manually before clearing. Clearing does not create a transaction.</p><div className="review-card-actions"><button className="button button-secondary" disabled={busy} onClick={clear}>Clear message</button><button className="text-button" disabled={busy} onClick={() => setMessage(null)}>Hide message</button></div></> : <button className="button button-secondary" disabled={busy} onClick={open}>{busy ? 'Loading…' : 'View message'}</button>}</article>;
+ const time = new Date(capture.receivedAt);
+ const dateLabel = Number.isNaN(time.getTime()) ? 'Recently received' : time.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+ return <article className={`capture-message-card ${message ? 'is-open' : ''}`}>
+  <div className="capture-message-overview"><div className="capture-message-symbol"><MessageSquareText size={19} /></div><div className="capture-message-summary"><div className="capture-message-meta"><span>NEEDS ATTENTION</span><span aria-hidden="true">·</span><time dateTime={capture.receivedAt}>{dateLabel}</time></div><h3>We couldn’t identify this message</h3><p>{captureReasons[capture.reason] ?? 'Spendora could not confidently identify this transaction.'}</p></div><button className="capture-view-button" disabled={busy} onClick={message ? () => setMessage(null) : open} aria-expanded={!!message}>{busy && !message ? 'Loading…' : message ? 'Hide message' : 'View message'}{message ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button></div>
+  {message && <div className="capture-message-detail"><div className="capture-detail-label">ORIGINAL MESSAGE <span>From {message.sender}</span></div><div className="capture-sms">{message.message}</div><div className="capture-detail-footer"><p>Is this an expense? Add it manually before clearing this message.</p><button className="button button-secondary capture-clear-button" disabled={busy} onClick={clear}>{busy ? 'Clearing…' : 'Clear message'} <ArrowRight size={15} /></button></div></div>}
+ </article>;
 }
