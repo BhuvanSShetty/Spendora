@@ -1,6 +1,6 @@
 # Spendora frontend
 
-React 19, TypeScript, Vite, Recharts, and Lucide icons. A responsive expense workspace
+React 19, TypeScript, Vite, TanStack Query, Recharts, and Lucide icons. A responsive expense workspace
 that loads your records from the Go API after sign-in.
 
 ## Screens
@@ -31,8 +31,7 @@ npm --prefix frontend run build
 ```
 
 Node.js 22.12+ is required. Dev uses port 3000 and refuses to choose another port
-silently. No package lock is included because dependency resolution has not run.
-After reviewing the first install and lockfile, use `npm ci` in repeatable builds.
+silently. Use `npm ci` for repeatable installs from the committed lockfile.
 
 ## API configuration
 
@@ -86,8 +85,10 @@ backend production configuration remains in `backend/compose.production.yaml`.
 
 ## Source organisation
 
-`WorkspaceProvider` owns the selected period, authenticated workspace state, mutations,
-and toasts. Pages compose feature components. `lib/api.ts` translates the Go API’s
+`WorkspaceProvider` owns the selected period, session, workspace mutations, and toasts.
+TanStack Query caches workspace data, budgets, loans, repayment history, and reminder
+settings in memory. Signing out clears cached data, and saves update or invalidate the
+relevant queries. Form edits stay local until saved. Pages compose feature components. `lib/api.ts` translates the Go API’s
 snake_case models into UI types; `lib/analytics.ts` contains spending rules;
 `lib/money.ts` handles paise; `lib/export.ts` protects CSV text from formulas.
 

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { Bell, Check, Download, LogOut, Mail, Pencil } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceProvider';
@@ -20,18 +21,21 @@ export function SettingsPage() {
 
 type Reminder = {enabled: boolean; time: string; timezone: string; email: string; email_verified: boolean};
 function ReviewReminders() {
-  const { reminderApi } = useWorkspace();
-  const [pref, setPref] = useState<Reminder | null>(null);
+  const { reminderApi, sessionId } = useWorkspace();
+  const queryClient = useQueryClient();
+  const reminderKey = ['reminders', sessionId] as const;
+  const reminder = useQuery({ queryKey: reminderKey, queryFn: () => reminderApi!.getReminder(), enabled: !!reminderApi });
+  const [draft, setPref] = useState<Reminder | null>(null);
+  const pref = draft ?? reminder.data ?? null;
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  useEffect(() => { let active = true; if (reminderApi) reminderApi.getReminder().then((p) => { if (active) setPref(p); }).catch((e: Error) => { if (active) setMessage(e.message); }); return () => {active = false}; }, [reminderApi]);
   async function sendCode() { if (!reminderApi || busy) return; setBusy(true); setMessage(''); try {await reminderApi.sendReminderVerification(); setMessage('Verification code sent. Check your email.');} catch(e) {setMessage((e as Error).message)} finally {setBusy(false)} }
-  async function verify(e: FormEvent) { e.preventDefault(); if (!reminderApi || busy) return; setBusy(true); setMessage(''); try {setPref(await reminderApi.confirmReminderVerification(code)); setCode(''); setMessage('Email verified. You can now enable reminders.')} catch(e) {setMessage((e as Error).message)} finally {setBusy(false)} }
-  async function save(e: FormEvent) {e.preventDefault(); if (!reminderApi || !pref || busy) return; setBusy(true);setMessage('');try {setPref(await reminderApi.saveReminder({enabled:pref.enabled,time:pref.time,timezone:pref.timezone}));setMessage('Reminder settings saved.')}catch(e){setMessage((e as Error).message)}finally{setBusy(false)}}
+  async function verify(e: FormEvent) { e.preventDefault(); if (!reminderApi || busy) return; setBusy(true); setMessage(''); try {const saved = await reminderApi.confirmReminderVerification(code); await queryClient.cancelQueries({queryKey: reminderKey}); queryClient.setQueryData(reminderKey, saved); setPref(null); setCode(''); setMessage('Email verified. You can now enable reminders.')} catch(e) {setMessage((e as Error).message)} finally {setBusy(false)} }
+  async function save(e: FormEvent) {e.preventDefault(); if (!reminderApi || !pref || busy) return; setBusy(true);setMessage('');try {const saved = await reminderApi.saveReminder({enabled:pref.enabled,time:pref.time,timezone:pref.timezone}); await queryClient.cancelQueries({queryKey: reminderKey}); queryClient.setQueryData(reminderKey, saved); setPref(null);setMessage('Reminder settings saved.')}catch(e){setMessage((e as Error).message)}finally{setBusy(false)}}
   return <section className="card settings-card reminder-card">
     <CardHeading title="Review reminders" description="Get an email when transactions still need review." />
-    {!pref && <p className="reminder-loading" role="status">{message || 'Loading reminder settings…'}</p>}
+    {!pref && <p className="reminder-loading" role="status">{message || reminder.error?.message || 'Loading reminder settings…'}</p>}
     {pref && <>
       <div className="reminder-recipient">
         <span className="reminder-icon" aria-hidden="true"><Mail size={18} /></span>

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { CheckCircle2, HandCoins, Landmark, Plus } from 'lucide-react';
-import type { Loan, LoanRepayment } from '../types';
+import type { Loan } from '../types';
 import { useWorkspace } from '../store/WorkspaceProvider';
 import { formatMoney, parseMoney, sumMoney } from '../lib/money';
 import { localToday, shortDate, validDate } from '../lib/dates';
@@ -23,30 +24,15 @@ function LoanDate({ date }: { date: string }) {
 }
 
 export function LoansPage() {
-  const { loanApi, connectedAt } = useWorkspace();
-  const [loans, setLoans] = useState<Loan[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [retry, setRetry] = useState(0);
-  const loadVersion = useRef(0);
+  const { loanApi, sessionId } = useWorkspace();
+  const queryClient = useQueryClient();
+  const loansQuery = useQuery({ queryKey: ['loans', sessionId], queryFn: () => loanApi!.listLoans(), enabled: !!loanApi });
+  const loans = loansQuery.data ?? [];
+  const loading = loansQuery.isPending;
+  const loadError = loansQuery.data ? '' : loansQuery.error?.message ?? '';
   const [adding, setAdding] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<(typeof filters)[number]['id']>('all');
-
-  useEffect(() => {
-    if (!loanApi) return;
-    const version = ++loadVersion.current;
-    setLoading(true);
-    setLoadError('');
-    loanApi.listLoans().then((items) => {
-      if (version === loadVersion.current) setLoans(items);
-    }).catch((error: Error) => {
-      if (version === loadVersion.current) setLoadError(error.message);
-    }).finally(() => {
-      if (version === loadVersion.current) setLoading(false);
-    });
-    return () => { loadVersion.current++; };
-  }, [loanApi, connectedAt, retry]);
 
   const lent = loans.filter((item) => remaining(item) > 0 && item.direction === 'lent');
   const borrowed = loans.filter((item) => remaining(item) > 0 && item.direction === 'borrowed');
@@ -54,10 +40,9 @@ export function LoansPage() {
   const visible = loans.filter((item) => filter === 'all' || (filter === 'cleared' ? remaining(item) === 0 : item.direction === filter));
   const selected = loans.find((loan) => loan.id === selectedId);
 
-  function saveLoan(saved: Loan) {
-    loadVersion.current++;
-    setLoading(false);
-    setLoans((items) => {
+  async function saveLoan(saved: Loan) {
+    await queryClient.cancelQueries({ queryKey: ['loans', sessionId], exact: true });
+    queryClient.setQueryData<Loan[]>(['loans', sessionId], (items = []) => {
       const existing = items.find((loan) => loan.id === saved.id);
       if (!existing) return [...items, saved].sort((a, b) => b.date.localeCompare(a.date));
       if (existing.repaidMinor >= saved.repaidMinor) return items;
@@ -80,7 +65,7 @@ export function LoansPage() {
     <section className="card" aria-busy={loading}>
       {loading ? <p className="table-summary" role="status">Loading loans…</p> : loadError ?
         <EmptyState title="Couldn’t load loans" description={loadError}
-          action={<button type="button" className="button button-secondary" onClick={() => setRetry((value) => value + 1)}>Try again</button>} /> : <>
+          action={<button type="button" className="button button-secondary" onClick={() => void loansQuery.refetch()}>Try again</button>} /> : <>
         <div className="transaction-toolbar">
           <div className="page-tabs" role="group" aria-label="Filter loans">
             {filters.map((item) => <button key={item.id} type="button" aria-pressed={filter === item.id}
@@ -165,29 +150,17 @@ function LoanEditor({ onClose, onSave }: { onClose: () => void; onSave: (loan: L
 }
 
 function LoanDetails({ loan, onClose, onSave }: { loan: Loan; onClose: () => void; onSave: (loan: Loan) => void }) {
-  const { loanApi, notify } = useWorkspace();
-  const [payments, setPayments] = useState<LoanRepayment[]>([]);
-  const [historyStatus, setHistoryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [reload, setReload] = useState(0);
+  const { loanApi, notify, sessionId } = useWorkspace();
+  const queryClient = useQueryClient();
+  const history = useQuery({ queryKey: ['loans', sessionId, loan.id, 'repayments'], queryFn: () => loanApi!.listLoanRepayments(loan.id), enabled: !!loanApi });
+  const payments = history.data ?? [];
+  const historyStatus = history.isPending ? 'loading' : history.isError && !history.data ? 'error' : 'ready';
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(localToday);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const outstanding = remaining(loan);
-
-  useEffect(() => {
-    if (!loanApi) return;
-    let active = true;
-    setHistoryStatus('loading');
-    loanApi.listLoanRepayments(loan.id).then((items) => {
-      if (active) {
-        setPayments(items);
-        setHistoryStatus('ready');
-      }
-    }).catch(() => { if (active) setHistoryStatus('error'); });
-    return () => { active = false; };
-  }, [loanApi, loan.id, reload]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -202,7 +175,7 @@ function LoanDetails({ loan, onClose, onSave }: { loan: Loan; onClose: () => voi
       onSave(saved);
       setAmount('');
       setNote('');
-      setReload((value) => value + 1);
+      await queryClient.invalidateQueries({ queryKey: ['loans', sessionId, loan.id, 'repayments'] });
       notify('Repayment recorded');
     } catch (error) {
       setError((error as Error).message);
@@ -226,7 +199,7 @@ function LoanDetails({ loan, onClose, onSave }: { loan: Loan; onClose: () => voi
     <section className="loan-history" aria-label="Repayment history" aria-busy={historyStatus === 'loading'}>
       <h3>Repayment history</h3>
       {historyStatus === 'loading' && <p className="muted" role="status">Loading repayments…</p>}
-      {historyStatus === 'error' && <p className="form-error" role="alert">Couldn’t load repayments. <button type="button" className="text-button" onClick={() => setReload((value) => value + 1)}>Try again</button></p>}
+      {historyStatus === 'error' && <p className="form-error" role="alert">Couldn’t load repayments. <button type="button" className="text-button" onClick={() => void history.refetch()}>Try again</button></p>}
       {historyStatus === 'ready' && (payments.length === 0 ? <p className="muted">No repayments recorded.</p> :
         <ul>{payments.map((payment) => <li key={payment.id}>
           <span><LoanDate date={payment.date} />{payment.note && <small>{payment.note}</small>}</span>

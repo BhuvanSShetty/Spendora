@@ -3171,9 +3171,54 @@ select option {
   .insight-mobile-row:last-child { border-bottom: 0; }
   .insight-mobile-title { display: flex; align-items: center; gap: 10px; }
   .insight-mobile-title > div { flex: 1; min-width: 0; }
-  .insight-mobile-title strong, .insight-mobile-title span { display: block; overflow-wrap: anywhere; }
-  .insight-mobile-title strong { font-size: 13px; }.insight-mobile-title span { color: var(--muted); font-size: 11px; margin-top: 4px; }
+  .insight-mobile-title > div strong, .insight-mobile-title > div span { display: block; overflow-wrap: anywhere; }
+  .insight-mobile-title > div strong { font-size: 13px; }.insight-mobile-title > div span { color: var(--muted); font-size: 11px; margin-top: 4px; }
   .insight-mobile-title b { font-size: 13px; white-space: nowrap; }
   .insight-mobile-share { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--muted); font-size: 11px; }
   .insight-mobile-share .progress-track { flex: 1; }
+}
+
+/* Keep programmatic dialog focus from drawing the browser's blue outline across the page. */
+main:focus, dialog.modal:focus { outline: none; }
+main:focus-visible > .page-content > .page-heading { outline: 2px solid var(--focus); outline-offset: 6px; border-radius: 4px; }
+.budget-setup-mobile, .capture-key-mobile { display: none; }
+.connections-page, .connections-page > *, .connection-grid > *, .shortcut-example { min-width: 0; }
+.shortcut-example pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.budget-category-options { max-height: min(260px, 35dvh); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 720px) {
+  .analytics-insights .card-heading { flex-wrap: wrap; gap: 12px; }
+  .analytics-insights .card-heading > div { min-width: 0; }
+  .modal, .budget-category-options { scrollbar-width: none; -ms-overflow-style: none; }
+  .modal::-webkit-scrollbar, .budget-category-options::-webkit-scrollbar { display: none; }
+  .budgets-page .page-heading { flex-direction: column; align-items: stretch; }
+  .budgets-page .page-heading-actions .button { width: 100%; justify-content: center; }
+  .budgets-page .budget-metrics { grid-template-columns: 1fr; }
+  .budgets-page .budget-metrics .metric-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: 12px; }
+  .budgets-page .budget-metrics .metric-label { grid-column: 1; grid-row: 1; }
+  .budgets-page .budget-metrics .metric-value { grid-column: 2; grid-row: 1 / 3; margin: 0; white-space: nowrap; overflow-wrap: normal; text-align: right; font-size: clamp(18px, 5.2vw, 24px); }
+  .budgets-page .budget-metrics .metric-foot { grid-column: 1; grid-row: 2; margin-top: 5px; }
+  .budgets-page .budget-metrics .metric-icon { display: none; }
+  .budget-setup > .table-scroll, .connections-keys > .table-scroll { display: none; }
+  .budget-setup-mobile, .capture-key-mobile { display: block; }
+  .budget-setup-row, .capture-key-row { padding: 18px; border-top: 1px solid var(--border); }
+  .budget-setup-row:first-child, .capture-key-row:first-child { border-top: 0; }
+  .budget-setup-title, .capture-key-row-heading { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .budget-setup-title strong, .capture-key-row-heading strong { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-size: 14px; }
+  .budget-setup-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0 12px; }
+  .budget-setup-values span { min-width: 0; color: var(--muted); font-size: 11px; }
+  .budget-setup-values strong { display: block; margin-top: 5px; color: var(--ink); font-size: 12px; overflow-wrap: anywhere; }
+  .budget-setup-unassigned { margin-top: 12px; color: var(--muted); font-size: 12px; }
+  .budget-setup-total { display: flex; justify-content: space-between; padding: 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+  .budget-setup-total strong { color: var(--ink); }
+  .connections-page .connection-grid { gap: 14px; }
+  .connections-page .integration-card { padding: 20px; }
+  .connections-page .integration-card > h2 { color: var(--ink); font-size: 19px; }
+  .connections-page .integration-card > p, .connections-page .setup-steps p { line-height: 1.65; font-size: 13px; overflow-wrap: anywhere; }
+  .connections-page .setup-steps { margin: 20px 0; gap: 16px; }
+  .connections-page .setup-steps li > div { min-width: 0; }
+  .connections-page .integration-card > .button { max-width: 100%; }
+  .connections-page .card-heading { flex-wrap: wrap; }
+  .capture-key-row-detail { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 0 45px; color: var(--muted); font-size: 12px; }
+  .capture-key-row-detail > div { min-width: 0; display: grid; gap: 5px; overflow-wrap: anywhere; }
+  .capture-key-row-detail code { color: var(--ink); }
 }
