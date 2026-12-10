@@ -22,6 +22,9 @@ func TestTransactionMessages(t *testing.T) {
 		{"Account debited INR 12,34", "needs_input", "", 0},
 		{"Your balance is INR 450", "needs_input", "", 0},
 		{"Debited INR 450; beneficiary credited INR 450", "needs_input", "", 0},
+		{"Dr Smith sent a payment request for Rs100", "needs_input", "", 0},
+		{"Account Cr Rs.500", "linked", "income", 50000},
+		{"Account Dr Rs100 and Cr Rs100", "needs_input", "", 0},
 	} {
 		t.Run(tc.message, func(t *testing.T) {
 			got := Parse(domain.CaptureInput{Message: tc.message}, "2026-12-05")
@@ -47,6 +50,7 @@ func TestBankAlertsWithDates(t *testing.T) {
 		{"card", "Rs.5000.00 spent via Example Debit Card XX1234 at SAMPLE STORE BENGALURU on 08/12/2026. Avl bal Rs.15735.98 Not you? Tap https://example.org/fraud", "linked", "SAMPLE STORE BENGALURU", "2026-12-08", 500000},
 		{"karnataka upi", "Your a/c XX1234 debited for Rs.264.60 on 08-12-26 trf to A SAMPLE RECIPIENT. UPI:123456789012.For dispute SMS BLOCK 1234 to 9000000000-ExampleBank", "linked", "A SAMPLE RECIPIENT", "2026-12-08", 26460},
 		{"recipient initials", "Your a/c XX1234 debited for Rs.100 on 08-12-26 trf to A. SAMPLE STORE. UPI:123456789012", "linked", "A. SAMPLE STORE", "2026-12-08", 10000},
+		{"union abbreviated debit", "Union Bank of India A/c*1234 Dr Rs254.00 on 08-12-26 21:29 by MB 123456789 Fv.SAMPLE SHOP, Bal Rs228.05 Not U?Call 18002333/SMS BLOCK 1234 to 9000000000", "linked", "SAMPLE SHOP", "2026-12-08", 25400},
 		{"invalid date", "Rs.100 spent at SHOP on 31/02/2026.", "needs_input", "", "", 0},
 		{"future date", "Rs.100 spent at SHOP on 11/12/2026.", "needs_input", "", "", 0},
 		{"non transaction sent", "We sent Rs.100 payment request to you", "needs_input", "", "", 0},

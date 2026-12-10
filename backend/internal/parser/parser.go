@@ -8,18 +8,21 @@ import (
 	"expensetracker/internal/domain"
 )
 
-const Version = "bank-sms-v3"
+const Version = "bank-sms-v4"
 
 var (
 	amountPattern            = regexp.MustCompile(`(?i)(?:INR|RS\.?|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)`)
 	ignoredPattern           = regexp.MustCompile(`(?i)\b(otp|verification code|one.time password|failed|declined|unsuccessful)\b`)
 	futurePattern            = regexp.MustCompile(`(?i)\b(will be|scheduled|due|mandate registration|request to pay)\b`)
 	debitPattern             = regexp.MustCompile(`(?i)\b(debited|spent|paid|withdrawn|purchase)\b`)
+	shortDebitPattern        = regexp.MustCompile(`(?i)\bdr\.?\s*(?:inr|rs\.?|₹)\s*[0-9]`)
+	shortCreditPattern       = regexp.MustCompile(`(?i)\bcr\.?\s*(?:inr|rs\.?|₹)\s*[0-9]`)
 	sentFromPattern          = regexp.MustCompile(`(?i)\bsent\s+(?:inr|rs\.?|₹)\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?\s+from\b`)
 	creditPattern            = regexp.MustCompile(`(?i)\b(credited|received)\b`)
 	refundPattern            = regexp.MustCompile(`(?i)\b(refund|refunded|reversal|reversed)\b`)
 	cardPaymentPattern       = regexp.MustCompile(`(?i)(credit card.*(?:payment|repayment)|(?:payment|repayment).*credit card)`)
 	merchantPattern          = regexp.MustCompile(`(?i)\b(?:at|to)\s+([\p{L}\p{N}][\p{L}\p{N} .&@_/-]{0,79})`)
+	favourPattern            = regexp.MustCompile(`(?i)\bfv\.\s*([\p{L}\p{N}][\p{L}\p{N} &@_/-]{0,79})`)
 	merchantReferencePattern = regexp.MustCompile(`(?i)\.\s*(?:upi|imps|neft|ref(?:erence)?)\b`)
 	transactionDatePattern   = regexp.MustCompile(`(?i)\bon\s+(\d{1,2}[-/]\d{1,2}[-/](?:\d{4}|\d{2}))\b`)
 )
@@ -41,7 +44,7 @@ func Parse(input domain.CaptureInput, date string) Result {
 	if cardPaymentPattern.MatchString(message) {
 		return Result{Status: "needs_input", Reason: "possible_card_repayment"}
 	}
-	debit, credit := debitPattern.MatchString(message) || sentFromPattern.MatchString(message), creditPattern.MatchString(message)
+	debit, credit := debitPattern.MatchString(message) || shortDebitPattern.MatchString(message) || sentFromPattern.MatchString(message), creditPattern.MatchString(message) || shortCreditPattern.MatchString(message)
 	kind := ""
 	switch {
 	case refundPattern.MatchString(message) && !debit:
@@ -68,7 +71,9 @@ func Parse(input domain.CaptureInput, date string) Result {
 		return Result{Status: "needs_input", Reason: "invalid_amount"}
 	}
 	merchant := ""
-	if m := merchantPattern.FindStringSubmatch(message); len(m) == 2 {
+	if m := favourPattern.FindStringSubmatch(message); len(m) == 2 {
+		merchant = strings.TrimSpace(m[1])
+	} else if m := merchantPattern.FindStringSubmatch(message); len(m) == 2 {
 		merchant = m[1]
 		if dateIndex := transactionDatePattern.FindStringIndex(merchant); dateIndex != nil {
 			merchant = merchant[:dateIndex[0]]
