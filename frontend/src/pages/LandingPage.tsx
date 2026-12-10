@@ -14,10 +14,8 @@ export function LandingPage({ signedIn, onNavigate }: { signedIn: boolean; onNav
   const start = () => onNavigate(signedIn ? 'overview' : 'register');
   useEffect(() => {
     document.title = 'Spendora · Keep track of your spending';
-    if (window.location.hash && window.location.hash !== '#how-it-works') return;
-    if (window.location.hash === '#how-it-works') {
-      window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
-    }
+    if (window.location.hash !== '#how-it-works') return;
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
     document.getElementById('how-it-works')?.scrollIntoView();
   }, []);
   return <div className="landing">
