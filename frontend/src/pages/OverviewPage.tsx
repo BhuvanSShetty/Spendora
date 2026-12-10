@@ -1,8 +1,9 @@
+import { useEffect, useState } from 'react';
 import { CalendarDays, Inbox, ReceiptText, Sparkles, Target, Wallet } from 'lucide-react';
 import type { Page, Transaction } from '../types';
 import { useWorkspace } from '../store/WorkspaceProvider';
-import { budgetRows, monthTransactions, totals } from '../lib/analytics';
-import { daysInMonth, localToday, monthLabel, relativeMonth } from '../lib/dates';
+import { budgetRows, dayTotals, monthTransactions, totals } from '../lib/analytics';
+import { dateInTimeZone, daysInMonth, monthLabel, relativeMonth, shortDate } from '../lib/dates';
 import { formatMoney, sumMoney } from '../lib/money';
 import { CategoryBreakdown, FrequencyChart, SpendingTrend } from '../components/charts/SpendingCharts';
 import { TransactionTable } from '../components/transactions/TransactionTable';
@@ -11,6 +12,15 @@ import { CardHeading, MetricCard, PageHeading } from '../components/ui/Shared';
 
 export function OverviewPage({ navigate, onEdit }: { navigate: (page: Page) => void; onEdit: (transaction: Transaction) => void }) {
   const { data, month } = useWorkspace();
+  const [today, setToday] = useState(() => dateInTimeZone(data.profile.timezone));
+  useEffect(() => {
+    const update = () => setToday(dateInTimeZone(data.profile.timezone));
+    update();
+    const timer = window.setInterval(update, 30_000);
+    document.addEventListener('visibilitychange', update);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', update); };
+  }, [data.profile.timezone]);
+  const todaySpending = dayTotals(data.transactions, today);
   const current = monthTransactions(data.transactions, month);
   const previous = totals(monthTransactions(data.transactions, relativeMonth(month, -1)));
   const summary = totals(current);
@@ -19,11 +29,12 @@ export function OverviewPage({ navigate, onEdit }: { navigate: (page: Page) => v
   const hasBudget = limits.length > 0;
   const pending = data.transactions.filter((item) => item.reviewStatus === 'needs_review');
   const change = previous.net > 0n ? Number((summary.net - previous.net) * 10000n / previous.net) / 100 : undefined;
-  const elapsed = localToday().startsWith(month) ? Number(localToday().slice(-2)) : daysInMonth(month);
+  const elapsed = today.startsWith(month) ? Number(today.slice(-2)) : daysInMonth(month);
   const recent = [...current].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
   const rows = budgetRows(data.transactions, data.categories, data.budgets, month).filter((item) => item.hasBudget).sort((a, b) => a.actualMinor === b.actualMinor ? 0 : a.actualMinor > b.actualMinor ? -1 : 1).slice(0, 4);
 
   return <div className="page-content"><PageHeading eyebrow="A LITTLE CLARITY, EVERY DAY" title="Your spending, at a glance" description={`Here’s your financial picture for ${monthLabel(month)}.`} />
+    <div className="overview-today"><MetricCard label="Today’s spending" value={formatMoney(todaySpending.net)} detail={`${shortDate(today)} · expenses less refunds`} icon={<CalendarDays size={19} />} /></div>
     <div className="metrics-grid"><MetricCard label="Net spending" value={formatMoney(summary.net)} detail="Your expenses, less refunds" icon={<Wallet size={19} />} trend={change === undefined ? undefined : { value: change, label: 'vs. previous month' }} /><MetricCard label="Budget remaining" value={hasBudget ? formatMoney(budget - summary.net) : 'Not set'} detail={hasBudget ? `of ${formatMoney(budget)} monthly budget` : 'Set a budget to stay on track'} icon={<Target size={19} />} tone="green" /><MetricCard label="Daily average" value={formatMoney(summary.net / BigInt(Math.max(elapsed, 1)))} detail={`across ${elapsed} calendar days`} icon={<CalendarDays size={19} />} tone="blue" /><MetricCard label="Transactions" value={summary.count.toLocaleString('en-IN')} detail={`${pending.length} waiting for your review`} icon={<ReceiptText size={19} />} tone="amber" /></div>
     {!data.categories.length && <div className="info-banner"><span>Welcome to your workspace. Add your categories and accounts to start organising expenses.</span><a href="/settings" className="text-button">Set up workspace</a></div>}
     {pending.length > 0 && <div className="review-banner"><span className="review-banner-icon"><Sparkles size={21} /></span><div><strong>A few details, a clearer picture.</strong><p>{pending.length} transactions are ready for a quick review. Finish them now or come back later.</p></div><button className="button button-review" onClick={() => navigate('review')}>Review transactions<span>{pending.length}</span></button></div>}

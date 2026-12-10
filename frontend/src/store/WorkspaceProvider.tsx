@@ -45,6 +45,7 @@ interface WorkspaceContextValue {
   saveBudget: (categoryId: string, limitMinor: number) => Promise<void>;
   copyBudgets: (sourceMonth: string, replace: boolean) => Promise<BudgetCopyResult>;
   createCategory: (input: Omit<Category, 'id'>) => Promise<void>;
+  deleteCategory: (id: string) => Promise<void>;
   renameCategory: (id: string, name: string) => Promise<void>;
   setCategoryColor: (id: string, color: string) => Promise<void>;
   createAccount: (input: Omit<Account, 'id'>) => Promise<void>;
@@ -302,6 +303,29 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     notify('Category added');
   }
 
+  async function deleteCategory(id: string) {
+    const api = client.current;
+    if (!api) throw new Error('Sign in to your workspace first.');
+    await api.deleteCategory(id);
+    if (client.current !== api) return;
+    // Old month requests must not restore budgets removed on the server.
+    monthRequest.current++;
+    await queryClient.cancelQueries({ queryKey: ['budgets', sessionId] });
+    if (client.current !== api) return;
+    await updateWorkspace((current) => ({
+      ...current,
+      categories: current.categories.filter((category) => category.id !== id),
+      budgets: current.budgets.filter((budget) => budget.categoryId !== id),
+      transactions: current.transactions.map((transaction) => transaction.categoryId === id
+        ? { ...transaction, categoryId: null, version: transaction.version + 1 }
+        : transaction),
+    }));
+    if (client.current !== api) return;
+    queryClient.removeQueries({ queryKey: ['budgets', sessionId] });
+    setBusy(false);
+    notify('Category deleted', 'Transactions were kept as uncategorised.');
+  }
+
   async function renameCategory(id: string, name: string) {
     const api = client.current;
     if (!api) throw new Error('Sign in to your workspace first.');
@@ -353,7 +377,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     notify('Connection key revoked');
   }
 
-  return <WorkspaceContext.Provider value={{ data, density, setDensity, reminderApi: client.current, captureApi: client.current, loanApi: client.current, sessionId, signedIn, restoringSession, sessionError, retrySession, month, setMonth, busy, connectedAt, toasts, notify, dismissToast: (id) => setToasts((items) => items.filter((item) => item.id !== id)), connect, disconnect, refresh, setDisplayName, saveTransaction, deleteTransaction, confirmTransaction, saveBudget, copyBudgets, createCategory, renameCategory, setCategoryColor, createAccount, createCredential, revokeCredential }}>{children}</WorkspaceContext.Provider>;
+  return <WorkspaceContext.Provider value={{ data, density, setDensity, reminderApi: client.current, captureApi: client.current, loanApi: client.current, sessionId, signedIn, restoringSession, sessionError, retrySession, month, setMonth, busy, connectedAt, toasts, notify, dismissToast: (id) => setToasts((items) => items.filter((item) => item.id !== id)), connect, disconnect, refresh, setDisplayName, saveTransaction, deleteTransaction, confirmTransaction, saveBudget, copyBudgets, createCategory, deleteCategory, renameCategory, setCategoryColor, createAccount, createCredential, revokeCredential }}>{children}</WorkspaceContext.Provider>;
 }
 
 export function useWorkspace() {

@@ -3261,3 +3261,30 @@ main:focus-visible > .page-content > .page-heading { outline: 2px solid var(--fo
   .budgets-page .page-heading-actions { flex-wrap: wrap; }
   .budgets-page .page-heading-actions > .button { flex: 1 1 160px; }
 }
+
+.workspace-category-row > strong { min-width: 0; overflow-wrap: anywhere; }
+.workspace-category-actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.category-delete-explanation { color: var(--muted); font-size: 13px; line-height: 1.7; }
+@media (max-width: 480px) {
+  .workspace-list > .workspace-category-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 7px 10px; }
+  .workspace-category-row > .badge { margin-left: 0; }
+  .workspace-category-actions { grid-column: 2 / 4; justify-self: end; }
+  .workspace-category-actions .icon-button { width: 36px; height: 36px; }
+}
+
+/* Today's figure uses its own date, independently of the selected reporting month. */
+.overview-today .metric-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'label value' 'detail value'; align-items: center; gap: 3px 16px; }
+.overview-today .metric-label { grid-area: label; justify-content: flex-start; gap: 8px; }
+.overview-today .metric-value { grid-area: value; margin: 0; text-align: right; }
+.overview-today .metric-foot { grid-area: detail; margin: 0; }
+.transaction-form .required-note { margin: -8px 0 0; line-height: 1.4; }
+.transaction-form .required-note > span, .transaction-form .required-mark { color: var(--red); font-weight: 700; }
+.transaction-form .optional-label { color: var(--muted); font-weight: 400; }
+.transaction-form .form-row > label { min-width: 0; }
+.transaction-form .form-row input, .transaction-form .form-row select { width: 100%; min-width: 0; max-width: 100%; }
+.transaction-form input[type='date'] { -webkit-appearance: none; appearance: none; text-align: left; }
+@media (max-width: 620px) {
+  .transaction-form .form-row { grid-template-columns: minmax(0, 1fr); gap: 17px; }
+  .transaction-form .form-row input, .transaction-form .form-row select { min-height: 44px; }
+  .overview-today .metric-value { font-size: clamp(20px, 6vw, 25px); white-space: nowrap; overflow-wrap: normal; }
+}

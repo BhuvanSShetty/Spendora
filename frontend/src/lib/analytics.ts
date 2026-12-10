@@ -17,6 +17,11 @@ export function monthTransactions(transactions: Transaction[], month: string): T
   return transactions.filter((transaction) => transaction.date.startsWith(`${month}-`));
 }
 
+/** Net spending for one calendar date, using the same rules as monthly totals. */
+export function dayTotals(transactions: Transaction[], date: string) {
+  return totals(transactions.filter((transaction) => transaction.date === date));
+}
+
 export type ChartRange = 'week' | 'month' | 'all';
 // Weekly means the current Monday–Sunday in the workspace timezone.
 export function chartRangeTransactions(transactions: Transaction[], range: ChartRange, month: string, today = localToday()): Transaction[] {

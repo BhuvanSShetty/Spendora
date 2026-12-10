@@ -104,3 +104,14 @@ func (h *Controller) SetColor(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusOK, c)
 }
+
+// Delete removes the category while preserving its transaction records.
+func (h *Controller) Delete(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.PathID(w, r, "id")
+	if !ok { return }
+	if err := h.service.Delete(r.Context(), httpx.Actor(r).UserID, id); err != nil {
+		h.responses.Fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

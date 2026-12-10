@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Check, Landmark, Palette, Pencil, Plus } from 'lucide-react';
+import { Check, Landmark, Palette, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { Account, Category } from '../../types';
 import { useWorkspace } from '../../store/WorkspaceProvider';
 import { CategoryIcon, safeColor } from '../ui/CategoryIcon';
@@ -20,8 +20,9 @@ const categoryColors = [
 type Editor = { kind: 'category'; category?: Category; mode?: 'name' | 'color' } | { kind: 'account' };
 
 export function WorkspaceLists({ section }: { section: 'categories' | 'accounts' }) {
-  const { data, createCategory, renameCategory, setCategoryColor, createAccount } = useWorkspace();
+  const { data, createCategory, deleteCategory, renameCategory, setCategoryColor, createAccount } = useWorkspace();
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [deleting, setDeleting] = useState<Category | null>(null);
   const usedColors = new Set(data.categories.map((category) => category.color.toLowerCase()));
   const nextColor = (categoryColors.find((color) => !usedColors.has(color.value)) ??
     categoryColors[data.categories.length % categoryColors.length]).value;
@@ -30,14 +31,18 @@ export function WorkspaceLists({ section }: { section: 'categories' | 'accounts'
     {section === 'categories' && <section className="card settings-card">
       <CardHeading title="Your categories" description="Organise expenses and income in a way that works for you." action={<button className="icon-button" aria-label="Add category" onClick={() => setEditor({ kind: 'category' })}><Plus size={19} /></button>} />
       <div className="workspace-list">
-        {data.categories.map((category) => <div key={category.id}>
+        {data.categories.map((category) => <div className="workspace-category-row" key={category.id}>
           <CategoryIcon category={category} small />
           <strong>{category.name}</strong>
           <Badge>{category.kind === 'expense' ? 'Expense' : 'Income'}</Badge>
-          <button type="button" className="icon-button" aria-label={`Edit name for ${category.name}`}
-            onClick={() => setEditor({ kind: 'category', category, mode: 'name' })}><Pencil size={16} /></button>
-          <button type="button" className="icon-button" aria-label={`Change colour for ${category.name}`}
-            onClick={() => setEditor({ kind: 'category', category, mode: 'color' })}><Palette size={16} /></button>
+          <div className="workspace-category-actions">
+            <button type="button" className="icon-button" aria-label={`Edit name for ${category.name}`}
+              onClick={() => setEditor({ kind: 'category', category, mode: 'name' })}><Pencil size={16} /></button>
+            <button type="button" className="icon-button" aria-label={`Change colour for ${category.name}`}
+              onClick={() => setEditor({ kind: 'category', category, mode: 'color' })}><Palette size={16} /></button>
+            <button type="button" className="icon-button" aria-label={`Delete ${category.name} category`}
+              onClick={() => setDeleting(category)}><Trash2 size={16} /></button>
+          </div>
         </div>)}
         {!data.categories.length && <p className="form-note">Add a category to organise your transactions.</p>}
       </div>
@@ -50,9 +55,29 @@ export function WorkspaceLists({ section }: { section: 'categories' | 'accounts'
       </div>
       <p className="form-note">These are labels for organising records. No bank connection is created.</p>
     </section>}
+    {deleting && <DeleteCategoryDialog category={deleting} onDelete={deleteCategory} onClose={() => setDeleting(null)} />}
     {editor && <ListEditor editor={editor} defaultColor={nextColor} onClose={() => setEditor(null)}
       onCategory={createCategory} onRename={renameCategory} onColor={setCategoryColor} onAccount={createAccount} />}
   </>;
+}
+
+function DeleteCategoryDialog({ category, onDelete, onClose }: { category: Category; onDelete: (id: string) => Promise<void>; onClose: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  async function remove() {
+    if (saving) return;
+    setSaving(true); setError('');
+    try { await onDelete(category.id); onClose(); }
+    catch (caught) { setError((caught as Error).message); }
+    finally { setSaving(false); }
+  }
+  return <Modal title={`Delete ${category.name}?`} description="This cannot be undone." onClose={() => { if (!saving) onClose(); }}>
+    <div className="form-stack">
+      <p className="category-delete-explanation">Transactions will be kept and become uncategorised. This changes category reports. All budgets for this category, across every month, will be permanently deleted.</p>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="modal-actions"><button type="button" className="button button-secondary" disabled={saving} onClick={onClose}>Keep category</button><button type="button" className="button button-danger" disabled={saving} onClick={remove}>{saving ? 'Deleting…' : 'Delete category'}</button></div>
+    </div>
+  </Modal>;
 }
 
 function ListEditor({ editor, defaultColor, onClose, onCategory, onRename, onColor, onAccount }: {

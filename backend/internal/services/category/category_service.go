@@ -13,6 +13,7 @@ type CategoryRepository interface {
 	CreateCategory(context.Context, string, domain.Category) (domain.Category, error)
 	RenameCategory(context.Context, string, string, string) (domain.Category, error)
 	SetCategoryColor(context.Context, string, string, string) (domain.Category, error)
+	DeleteCategory(context.Context, string, string) error
 }
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -51,4 +52,9 @@ func (s *CategoryService) SetColor(ctx context.Context, userID, id, color string
 		return domain.Category{}, domain.ErrInvalid
 	}
 	return s.repository.SetCategoryColor(ctx, userID, id, color)
+}
+
+func (s *CategoryService) Delete(ctx context.Context, userID, id string) error {
+	if !domain.ValidID(userID) || !domain.ValidID(id) { return domain.ErrInvalid }
+	return s.repository.DeleteCategory(ctx, userID, id)
 }

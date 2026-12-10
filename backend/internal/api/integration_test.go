@@ -302,6 +302,42 @@ func TestPostgreSQLAPI(t *testing.T) {
 		mustCall(t, a.URL, credential.Token, "POST", "/v1/capture-tests", nil, nil, 401)
 	})
 
+
+	t.Run("delete_category_preserves_transactions", func(t *testing.T) {
+		a, user := testServer(t, pool)
+		b, _ := testServer(t, pool)
+		cat := decodeResponse[domain.Category](t, mustCall(t, a.URL, testToken, "POST", "/v1/categories", map[string]string{"name": "Food", "kind": "expense"}, nil, 201))
+		other := decodeResponse[domain.Category](t, mustCall(t, a.URL, testToken, "POST", "/v1/categories", map[string]string{"name": "Travel", "kind": "expense"}, nil, 201))
+		input := domain.TransactionInput{CategoryID: &cat.ID, AmountMinor: 45000, Currency: "INR", Kind: "expense", TransactionDate: "2026-12-05", ReviewStatus: "confirmed"}
+		active := decodeResponse[domain.Transaction](t, mustCall(t, a.URL, testToken, "POST", "/v1/transactions", input, map[string]string{"Idempotency-Key": domain.NewID()}, 201))
+		deleted := decodeResponse[domain.Transaction](t, mustCall(t, a.URL, testToken, "POST", "/v1/transactions", input, map[string]string{"Idempotency-Key": domain.NewID()}, 201))
+		mustCall(t, a.URL, testToken, "DELETE", "/v1/transactions/"+deleted.ID, nil, map[string]string{"If-Match": "\"1\""}, 204)
+		for _, month := range []string{"2026-11", "2026-12"} {
+			mustCall(t, a.URL, testToken, "PUT", "/v1/budgets/"+month+"/"+cat.ID, map[string]any{"limit_minor": "100000", "expected_version": 0}, nil, 200)
+		}
+		mustCall(t, a.URL, testToken, "PUT", "/v1/budgets/2026-12/"+other.ID, map[string]any{"limit_minor": "200000", "expected_version": 0}, nil, 200)
+		mustCall(t, b.URL, testToken, "DELETE", "/v1/categories/"+cat.ID, nil, nil, 404)
+		mustCall(t, a.URL, testToken, "DELETE", "/v1/categories/"+cat.ID, nil, nil, 204)
+		mustCall(t, a.URL, testToken, "DELETE", "/v1/categories/"+cat.ID, nil, nil, 404)
+		kept := decodeResponse[domain.Transaction](t, mustCall(t, a.URL, testToken, "GET", "/v1/transactions/"+active.ID, nil, nil, 200))
+		if kept.CategoryID != nil || kept.AmountMinor != input.AmountMinor || kept.ReviewStatus != "confirmed" || kept.Version != active.Version+1 {
+			t.Fatalf("transaction was not preserved as uncategorised: %+v", kept)
+		}
+		var detached bool
+		if err := pool.QueryRow(ctx, `SELECT category_id IS NULL FROM transactions WHERE user_id=$1 AND id=$2 AND deleted_at IS NOT NULL`, user.ID, deleted.ID).Scan(&detached); err != nil || !detached {
+			t.Fatalf("soft-deleted transaction was not detached: %v", err)
+		}
+		type budgetList struct { Items []domain.Budget `json:"items"` }
+		for _, month := range []string{"2026-11", "2026-12"} {
+			items := decodeResponse[budgetList](t, mustCall(t, a.URL, testToken, "GET", "/v1/budgets?month="+month, nil, nil, 200)).Items
+			for _, item := range items { if item.CategoryID == cat.ID { t.Fatal("deleted category budget remained") } }
+			if month == "2026-12" && (len(items) != 1 || items[0].CategoryID != other.ID) { t.Fatalf("unrelated budget was changed: %+v", items) }
+		}
+		d := decodeResponse[domain.Dashboard](t, mustCall(t, a.URL, testToken, "GET", "/v1/dashboard?month=2026-12", nil, nil, 200))
+		if d.NetSpendingMinor != "45000" || len(d.Categories) != 1 || d.Categories[0].Name != "Uncategorised" { t.Fatalf("incorrect totals after category deletion: %+v", d) }
+		mustCall(t, a.URL, testToken, "POST", "/v1/categories", map[string]string{"name": "Food", "kind": "expense"}, nil, 201)
+	})
+
 	t.Run("optimistic_edits_and_pagination", func(t *testing.T) {
 		server, _ := testServer(t, pool)
 		input := domain.TransactionInput{AmountMinor: 45000, Currency: "INR", Kind: "expense", TransactionDate: "2026-12-05", ReviewStatus: "needs_review"}

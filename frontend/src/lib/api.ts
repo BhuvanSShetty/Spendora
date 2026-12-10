@@ -243,6 +243,7 @@ export class ApiClient {
   createCategory(input: Omit<Category, 'id'>) {
     return this.request<Category>('/v1/categories', { method: 'POST', body: JSON.stringify({ name: input.name, kind: input.kind, color: input.color }) });
   }
+  deleteCategory(id: string) { return this.request<void>(`/v1/categories/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
   renameCategory(id: string, name: string) {
     return this.request<Category>(`/v1/categories/${id}/name`, { method: 'PUT', body: JSON.stringify({ name }) });
   }

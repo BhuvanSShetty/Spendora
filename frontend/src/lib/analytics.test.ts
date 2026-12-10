@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Transaction } from '../types';
-import { allTimeTrend, breakdown, budgetRows, categorySpending, isCounted, monthTransactions, totals, trend } from './analytics';
+import { allTimeTrend, breakdown, budgetRows, categorySpending, dayTotals, isCounted, monthTransactions, totals, trend } from './analytics';
 import { formatMoney, parseMoney, sumMoney } from './money';
-import { relativeMonth, validDate } from './dates';
+import { dateInTimeZone, relativeMonth, validDate } from './dates';
 import { buildTransactionsCSV } from './export';
 
 const food: Category = { id: 'food', name: 'Food', kind: 'expense', color: '#7462e8' };
@@ -46,6 +46,26 @@ describe('spending and budgets', () => {
     expect(groups.find((item) => item.id === 'food')?.amountMinor).toBe(8500n);
     expect(groups.find((item) => item.id === 'uncategorised')?.amountMinor).toBe(2000n);
     expect(groups.reduce((sum, item) => sum + item.amountMinor, 0n)).toBe(totals(transactions).net);
+  });
+
+  it('counts only the chosen day, using the normal spending and review rules', () => {
+    const rows = [
+      expense({ date: '2026-12-11', amountMinor: 200000 }),
+      expense({ date: '2026-12-10', amountMinor: 900000 }),
+      expense({ date: '2026-12-11', kind: 'refund', amountMinor: 150000 }),
+      expense({ date: '2026-12-11', kind: 'refund', amountMinor: 30000, reviewStatus: 'needs_review' }),
+      expense({ date: '2026-12-11', kind: 'income', amountMinor: 300000 }),
+      expense({ date: '2026-12-11', reviewStatus: 'excluded' }),
+    ];
+    expect(dayTotals(rows, '2026-12-11')).toEqual({ expenses: 200000n, refunds: 150000n, net: 50000n, count: 1 });
+    expect(dayTotals(rows, '2026-12-12').net).toBe(0n);
+  });
+
+  it('uses the account timezone to determine the calendar day', () => {
+    const instant = new Date('2026-12-10T20:00:00Z');
+    expect(dateInTimeZone('Asia/Kolkata', instant)).toBe('2026-12-11');
+    expect(dateInTimeZone('America/New_York', instant)).toBe('2026-12-10');
+    expect(dateInTimeZone('invalid/timezone', instant)).toBe('2026-12-11');
   });
 
   it('deducts a refund from its selected category and budget', () => {

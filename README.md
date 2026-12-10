@@ -47,7 +47,7 @@ Amounts are stored as integer paise. Spending calculations subtract confirmed re
 | **Overview and analytics** | View spending totals, trends, category breakdowns, and transaction frequency; choose weekly, selected-month, or all-time ranges for the breakdown and frequency charts |
 | **Budgets** | Set category limits and compare actual spending with the amount remaining |
 | **Loans and lending** | Record money lent or borrowed, add repayments, and view outstanding balances and payment history |
-| **Categories and accounts** | Create your own categories and account labels, and choose category colors |
+| **Categories and accounts** | Create, rename, recolor, or delete categories and create account labels |
 | **Review inbox** | Review captured transactions, add context, confirm or exclude records, and inspect or dismiss messages needing attention |
 | **Settings** | Update your display name, choose transaction row density, and configure review reminder emails |
 | **Connections** | Create capture keys for Apple Shortcuts or connect the Android companion app |
@@ -191,6 +191,7 @@ The Go API serves routes under `/v1`; when using the supplied frontend proxy, pr
 | `GET`, `PUT`, `DELETE` | `/v1/transactions/{id}` | Read, replace, or delete a transaction |
 | `GET`, `POST` | `/v1/categories`, `/v1/accounts` | List or create categories and accounts |
 | `PUT` | `/v1/categories/{id}/name`, `/v1/categories/{id}/color` | Rename or recolor a category |
+| `DELETE` | `/v1/categories/{id}` | Delete a category and its budgets, keeping its transactions uncategorised |
 | `GET` | `/v1/budgets`, `/v1/dashboard` | Read budgets or dashboard totals for a month |
 | `PUT` | `/v1/budgets/{month}/{category_id}` | Set a category budget for a month |
 | `GET`, `POST` | `/v1/loans`, `/v1/loans/{id}/repayments` | List or create loans and repayments |
