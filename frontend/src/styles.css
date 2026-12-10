@@ -3222,3 +3222,42 @@ main:focus-visible > .page-content > .page-heading { outline: 2px solid var(--fo
   .capture-key-row-detail > div { min-width: 0; display: grid; gap: 5px; overflow-wrap: anywhere; }
   .capture-key-row-detail code { color: var(--ink); }
 }
+
+/* Transaction cards keep every field and action visible on smaller screens. */
+.transaction-mobile-list { display: none; }
+.copy-budget-replace { display: flex !important; flex-direction: row !important; align-items: flex-start; gap: 11px !important; padding: 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-soft); }
+.form-stack .copy-budget-replace input { width: 17px; height: 17px; min-height: 17px; margin: 2px 0 0; accent-color: var(--green); flex: 0 0 auto; }
+.copy-budget-replace strong { display: block; color: var(--ink); font-size: 13px; }
+.copy-budget-replace small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.copy-budget-result { padding: 14px; border: 1px solid var(--border); border-radius: 9px; color: var(--ink); font-size: 13px; }
+.copy-budget-result p { color: var(--muted); margin-top: 5px; line-height: 1.55; }
+.copy-budget-result .form-error { color: var(--red); }
+@media (max-width: 720px) {
+  .transactions-page .page-heading { align-items: flex-start; flex-wrap: wrap; }
+  .transactions-page .page-heading-actions { width: 100%; }
+  .transactions-page .page-heading-actions .button { width: 100%; justify-content: center; }
+  .transactions-page .transaction-toolbar { flex-wrap: wrap; }
+  .transactions-page .search-field, .transactions-page .filter-controls { width: 100%; min-width: 0; }
+  .transactions-page .filter-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .transactions-page .filter-icon { display: none; }
+  .transactions-page .filter-controls select { width: 100%; min-width: 0; max-width: none; }
+  .transactions-page .filter-controls select:first-of-type { grid-column: 1 / -1; }
+  .transactions-page .table-summary { gap: 12px; flex-wrap: wrap; }
+  .transactions-page .table-summary label { margin-left: 0; }
+  .transaction-desktop-table { display: none; }
+  .transaction-mobile-list { display: block; }
+  .transaction-mobile-card { padding: 17px; border-top: 1px solid var(--border); }
+  .transaction-mobile-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .transaction-mobile-name { flex: 1; min-width: 0; }
+  .transaction-mobile-name strong { display: block; color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+  .transaction-mobile-name span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .transaction-mobile-amount { flex: 0 0 auto; color: var(--ink); font-size: 15px; font-weight: 650; white-space: nowrap; }
+  .transaction-mobile-amount.positive { color: var(--green); }
+  .transaction-mobile-remarks { margin: 12px 0 0 45px; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+  .transaction-mobile-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; padding-left: 45px; }
+  .transaction-mobile-footer > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+  .transaction-mobile-actions { display: flex; gap: 3px; flex: 0 0 auto; }
+  .transaction-mobile-actions .icon-button { width: 36px; height: 36px; }
+  .budgets-page .page-heading-actions { flex-wrap: wrap; }
+  .budgets-page .page-heading-actions > .button { flex: 1 1 160px; }
+}

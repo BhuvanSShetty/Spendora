@@ -6,6 +6,8 @@ import { localToday } from '../lib/dates';
 import { ApiClient, ApiError, readMobileAccessToken, saveMobileAccessToken } from '../lib/api';
 import type { Density } from '../lib/display';
 import { updateCachedData } from '../lib/queryCache';
+import { copyBudgetLimits } from '../lib/budgetCopy';
+import type { BudgetCopyResult } from '../lib/budgetCopy';
 
 const densityKey = 'spendora.density';
 
@@ -41,6 +43,7 @@ interface WorkspaceContextValue {
   deleteTransaction: (transaction: Transaction) => Promise<void>;
   confirmTransaction: (transaction: Transaction, categoryId: string, remarks: string) => Promise<void>;
   saveBudget: (categoryId: string, limitMinor: number) => Promise<void>;
+  copyBudgets: (sourceMonth: string, replace: boolean) => Promise<BudgetCopyResult>;
   createCategory: (input: Omit<Category, 'id'>) => Promise<void>;
   renameCategory: (id: string, name: string) => Promise<void>;
   setCategoryColor: (id: string, color: string) => Promise<void>;
@@ -253,6 +256,43 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     notify('Budget updated');
   }
 
+  async function copyBudgets(sourceMonth: string, replace: boolean): Promise<BudgetCopyResult> {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(sourceMonth) || sourceMonth === month) throw new Error('Choose a different source month.');
+    const api = client.current;
+    if (!api) throw new Error('Sign in to your workspace first.');
+    setBusy(true);
+    try {
+      // Always read both months fresh so existing limits and their versions are current.
+      const [source, destination] = await Promise.all([api.budgets(sourceMonth), api.budgets(month)]);
+      if (client.current !== api) throw new Error('The workspace disconnected before copying began.');
+      await queryClient.cancelQueries({ queryKey: ['budgets', sessionId, month], exact: true });
+      if (client.current !== api) throw new Error('The workspace disconnected before copying began.');
+      queryClient.setQueryData(['budgets', sessionId, month], destination);
+      await updateWorkspace((current) => ({ ...current, budgets: [...current.budgets.filter((item) => item.month !== month), ...destination] }));
+      if (client.current !== api) throw new Error('The workspace disconnected before copying began.');
+      const available = new Set(data.categories.filter((category) => category.kind === 'expense').map((category) => category.id));
+      const result = await copyBudgetLimits(source, destination, available, replace, async (item, version) => {
+        if (client.current !== api) throw new Error('The workspace disconnected while copying.');
+        const saved = await api.saveBudget(item.categoryId, month, item.limitMinor, version);
+        if (client.current !== api) throw new Error('The workspace disconnected while copying.');
+        await updateWorkspace((current) => ({ ...current, budgets: [...current.budgets.filter((budget) => !(budget.categoryId === saved.categoryId && budget.month === month)), saved] }));
+        if (client.current !== api) throw new Error('The workspace disconnected while copying.');
+        queryClient.setQueryData<Budget[]>(['budgets', sessionId, month], (items) => [...(items ?? []).filter((budget) => budget.categoryId !== saved.categoryId), saved]);
+      });
+      if (result.error && client.current === api) {
+        // A failed request may have reached the server; reconcile before allowing a retry.
+        try {
+          const latest = await api.budgets(month);
+          if (client.current === api) {
+            queryClient.setQueryData(['budgets', sessionId, month], latest);
+            await updateWorkspace((current) => ({ ...current, budgets: [...current.budgets.filter((item) => item.month !== month), ...latest] }));
+          }
+        } catch { result.refreshFailed = true; }
+      }
+      return result;
+    } finally { setBusy(false); }
+  }
+
   async function createCategory(input: Omit<Category, 'id'>) {
     const api = client.current;
     if (!api) throw new Error('Sign in to your workspace first.');
@@ -313,7 +353,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     notify('Connection key revoked');
   }
 
-  return <WorkspaceContext.Provider value={{ data, density, setDensity, reminderApi: client.current, captureApi: client.current, loanApi: client.current, sessionId, signedIn, restoringSession, sessionError, retrySession, month, setMonth, busy, connectedAt, toasts, notify, dismissToast: (id) => setToasts((items) => items.filter((item) => item.id !== id)), connect, disconnect, refresh, setDisplayName, saveTransaction, deleteTransaction, confirmTransaction, saveBudget, createCategory, renameCategory, setCategoryColor, createAccount, createCredential, revokeCredential }}>{children}</WorkspaceContext.Provider>;
+  return <WorkspaceContext.Provider value={{ data, density, setDensity, reminderApi: client.current, captureApi: client.current, loanApi: client.current, sessionId, signedIn, restoringSession, sessionError, retrySession, month, setMonth, busy, connectedAt, toasts, notify, dismissToast: (id) => setToasts((items) => items.filter((item) => item.id !== id)), connect, disconnect, refresh, setDisplayName, saveTransaction, deleteTransaction, confirmTransaction, saveBudget, copyBudgets, createCategory, renameCategory, setCategoryColor, createAccount, createCredential, revokeCredential }}>{children}</WorkspaceContext.Provider>;
 }
 
 export function useWorkspace() {

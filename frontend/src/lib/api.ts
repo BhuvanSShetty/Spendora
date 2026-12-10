@@ -87,6 +87,9 @@ export class ApiClient {
 
   private async request<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
     const controller = new AbortController();
+    const abort = () => controller.abort();
+    if (init.signal?.aborted) abort();
+    else init.signal?.addEventListener('abort', abort, { once: true });
     const timeout = window.setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch(`${this.base}${path}`, {
@@ -113,10 +116,10 @@ export class ApiClient {
     } catch (error) {
       if (error instanceof ApiError) throw error;
       throw new Error('Could not reach your workspace. Check the connection and refresh before retrying a save.');
-    } finally { window.clearTimeout(timeout); }
+    } finally { window.clearTimeout(timeout); init.signal?.removeEventListener('abort', abort); }
   }
 
-  getCaptureMessage(id: string) { return this.request<{sender: string; message: string; message_received_at: string}>(`/v1/captures/${encodeURIComponent(id)}/message`); }
+  getCaptureMessage(id: string, signal?: AbortSignal) { return this.request<{sender: string; message: string; message_received_at: string}>(`/v1/captures/${encodeURIComponent(id)}/message`, { signal }); }
   dismissCapture(id: string) { return this.request<void>(`/v1/captures/${encodeURIComponent(id)}/dismiss`, { method: 'POST' }); }
 
   getReminder() { return this.request<{enabled: boolean; time: string; timezone: string; email: string; email_verified: boolean}>('/v1/reminders'); }

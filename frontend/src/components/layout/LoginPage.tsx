@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { ApiClient } from '../../lib/api';
@@ -6,27 +7,17 @@ import { useWorkspace } from '../../store/WorkspaceProvider';
 import { Brand } from './Sidebar';
 import { WorkspacePreview } from './WorkspacePreview';
 
-type SignInStatus = Awaited<ReturnType<ApiClient['signInStatus']>>;
-
 export function LoginPage({ registering, onRouteChange }: {
   registering: boolean;
   onRouteChange: (route: '' | 'login' | 'register', replace?: boolean) => void;
 }) {
   const { connect, busy } = useWorkspace();
-  const [status, setStatus] = useState<SignInStatus | null>(null);
+  const statusQuery = useQuery({ queryKey: ['sign-in-status'], queryFn: () => new ApiClient('').signInStatus() });
+  const status = statusQuery.data ?? null;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    new ApiClient('').signInStatus()
-      .then((result) => { if (active) setStatus(result); })
-      .catch((error: Error) => { if (active) setError(error.message); });
-    return () => { active = false; };
-  }, []);
 
   useEffect(() => {
     document.title = registering ? 'Create an account · Spendora' : 'Sign in · Spendora';
@@ -35,23 +26,31 @@ export function LoginPage({ registering, onRouteChange }: {
     setError('');
   }, [registering]);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setSubmitting(true);
-    setError('');
-    try {
+  // Keep credentials in the form closure rather than mutation variables or result data.
+  const signIn = useMutation({
+    gcTime: 0,
+    retry: false,
+    mutationFn: async () => {
       let token = password;
       if (status?.local) {
         const api = new ApiClient('');
-        token = registering
-          ? await api.register(email, password)
-          : await api.signIn(email, password);
+        token = registering ? await api.register(email, password) : await api.signIn(email, password);
       }
       await connect(token);
+    },
+  });
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (signIn.isPending) return;
+    setError('');
+    try {
+      await signIn.mutateAsync();
+      setPassword('');
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Sign-in failed.');
     } finally {
-      setSubmitting(false);
+      signIn.reset();
     }
   }
 
@@ -63,7 +62,8 @@ export function LoginPage({ registering, onRouteChange }: {
     onRouteChange(registering ? 'login' : 'register');
   }
 
-  const saving = submitting || busy;
+  const saving = signIn.isPending || busy;
+  const statusError = statusQuery.error?.message;
   const title = registering ? 'Create your account' : 'Sign in to Spendora';
 
   return <main className="login-page">
@@ -76,7 +76,7 @@ export function LoginPage({ registering, onRouteChange }: {
             ? 'Set up your workspace to track expenses and plan budgets.'
             : 'Continue to your transactions, budgets, and spending overview.'}</p>
         </header>
-        {!status && !error && <p role="status">Loading sign-in…</p>}
+        {!status && !statusError && <p role="status">Loading sign-in…</p>}
         {status && !status.local && import.meta.env.VITE_AUTH_LOGIN_URL &&
           <a className="button button-secondary" href={import.meta.env.VITE_AUTH_LOGIN_URL}>Get an access token</a>}
         {status && <form className="form-stack auth-form" onSubmit={submit} aria-busy={saving}>
@@ -104,7 +104,7 @@ export function LoginPage({ registering, onRouteChange }: {
             {!saving && <ArrowRight size={17} aria-hidden="true" />}
           </button>
         </form>}
-        {!status && error && <p className="form-error" role="alert">{error}</p>}
+        {!status && statusError && <p className="form-error" role="alert">{statusError} <button type="button" className="text-button" onClick={() => void statusQuery.refetch()}>Try again</button></p>}
         {status?.local && <p className="auth-switch">
           {registering ? 'Already have an account?' : 'New to Spendora?'}
           <button type="button" className="text-button" disabled={saving} onClick={switchForm}>

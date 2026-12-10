@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowRight, Check, CheckCheck, ChevronDown, ChevronUp, Clock3, Inbox, Loader2, MessageSquareText, ShieldCheck, Sparkles }  from 'lucide-react';
 import type { CaptureSummary, Transaction } from '../types';
 import { useWorkspace } from '../store/WorkspaceProvider';
@@ -67,28 +68,43 @@ const captureReasons: Record<string, string> = {
 
 function CaptureCard({ capture }: { capture: CaptureSummary }) {
  const { captureApi, refresh, notify } = useWorkspace();
- const [message, setMessage] = useState<{sender: string; message: string; message_received_at: string} | null>(null);
- const [busy, setBusy] = useState(false);
- async function open() {
-  if (!captureApi) return;
-  setBusy(true);
-  try { setMessage(await captureApi.getCaptureMessage(capture.id)); }
-  catch (error) { notify('Could not load message', (error as Error).message, 'error'); }
-  finally { setBusy(false); }
- }
+ const [open, setOpen] = useState(false);
+ const dismiss = useMutation({ mutationFn: async () => {
+  await captureApi!.dismissCapture(capture.id);
+  try { await refresh(); return true; } catch { return false; }
+ }, retry: false, gcTime: 0 });
  async function clear() {
-  if (!captureApi) return;
-  setBusy(true);
-  try { await captureApi.dismissCapture(capture.id); }
-  catch (error) { notify('Could not clear message', (error as Error).message, 'error'); setBusy(false); return; }
-  try { await refresh(); notify('Message cleared', 'No transaction was created.'); }
-  catch { notify('Message cleared', 'Refresh the page to update the list.', 'success'); }
-  finally { setBusy(false); }
+  if (!captureApi || dismiss.isPending) return;
+  try {
+   const refreshed = await dismiss.mutateAsync();
+   notify('Message cleared', refreshed ? 'No transaction was created.' : 'Refresh the page to update the list.');
+  } catch (error) { notify('Could not clear message', (error as Error).message, 'error'); }
+  finally { dismiss.reset(); }
  }
  const time = new Date(capture.receivedAt);
  const dateLabel = Number.isNaN(time.getTime()) ? 'Recently received' : time.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
- return <article className={`capture-message-card ${message ? 'is-open' : ''}`}>
-  <div className="capture-message-overview"><div className="capture-message-symbol"><MessageSquareText size={19} /></div><div className="capture-message-summary"><div className="capture-message-meta"><span>NEEDS ATTENTION</span><span aria-hidden="true">·</span><time dateTime={capture.receivedAt}>{dateLabel}</time></div><h3>We couldn’t identify this message</h3><p>{captureReasons[capture.reason] ?? 'Spendora could not confidently identify this transaction.'}</p></div><button className="capture-view-button" disabled={busy} onClick={message ? () => setMessage(null) : open} aria-expanded={!!message}>{busy && !message ? 'Loading…' : message ? 'Hide message' : 'View message'}{message ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button></div>
-  {message && <div className="capture-message-detail"><div className="capture-detail-label">ORIGINAL MESSAGE <span>From {message.sender}</span></div><div className="capture-sms">{message.message}</div><div className="capture-detail-footer"><p>Is this an expense? Add it manually before clearing this message.</p><button className="button button-secondary capture-clear-button" disabled={busy} onClick={clear}>{busy ? 'Clearing…' : 'Clear message'} <ArrowRight size={15} /></button></div></div>}
+ return <article className={`capture-message-card ${open ? 'is-open' : ''}`}>
+  <div className="capture-message-overview"><div className="capture-message-symbol"><MessageSquareText size={19} /></div><div className="capture-message-summary"><div className="capture-message-meta"><span>NEEDS ATTENTION</span><span aria-hidden="true">·</span><time dateTime={capture.receivedAt}>{dateLabel}</time></div><h3>We couldn’t identify this message</h3><p>{captureReasons[capture.reason] ?? 'Spendora could not confidently identify this transaction.'}</p></div><button className="capture-view-button" disabled={dismiss.isPending} onClick={() => setOpen((value) => !value)} aria-expanded={open}>{open ? 'Hide message' : 'View message'}{open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</button></div>
+  {open && <CaptureMessage capture={capture} clearing={dismiss.isPending} onClear={() => void clear()} />}
  </article>;
+}
+
+function CaptureMessage({ capture, clearing, onClear }: { capture: CaptureSummary; clearing: boolean; onClear: () => void }) {
+ const { captureApi, sessionId } = useWorkspace();
+ const message = useQuery({
+  queryKey: ['capture-message', sessionId, capture.id],
+  queryFn: ({ signal }) => captureApi!.getCaptureMessage(capture.id, signal),
+  enabled: !!captureApi,
+  gcTime: 0,
+  retry: false,
+  refetchOnReconnect: false,
+  refetchOnWindowFocus: false,
+ });
+ return <div className="capture-message-detail">
+  {message.isPending ? <p className="muted" role="status">Loading message…</p> : message.isError ? <p className="form-error" role="alert">Could not load message. <button type="button" className="text-button" onClick={() => void message.refetch()}>Try again</button></p> : <>
+   <div className="capture-detail-label">ORIGINAL MESSAGE <span>From {message.data.sender}</span></div>
+   <div className="capture-sms">{message.data.message}</div>
+   <div className="capture-detail-footer"><p>Is this an expense? Add it manually before clearing this message.</p><button className="button button-secondary capture-clear-button" disabled={clearing} onClick={onClear}>{clearing ? 'Clearing…' : 'Clear message'} <ArrowRight size={15} /></button></div>
+  </>}
+ </div>;
 }

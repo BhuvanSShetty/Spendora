@@ -88,7 +88,9 @@ backend production configuration remains in `backend/compose.production.yaml`.
 `WorkspaceProvider` owns the selected period, session, workspace mutations, and toasts.
 TanStack Query caches workspace data, budgets, loans, repayment history, and reminder
 settings in memory. Signing out clears cached data, and saves update or invalidate the
-relevant queries. Form edits stay local until saved. Pages compose feature components. `lib/api.ts` translates the Go API’s
+relevant queries. Sign-in uses a mutation; credentials stay in the form and are not
+passed as mutation variables. Captured-message queries run only while the viewer is
+open and are removed from the cache after it closes. Form edits stay local until saved. Pages compose feature components. `lib/api.ts` translates the Go API’s
 snake_case models into UI types; `lib/analytics.ts` contains spending rules;
 `lib/money.ts` handles paise; `lib/export.ts` protects CSV text from formulas.
 
