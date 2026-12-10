@@ -56,7 +56,7 @@ func TestReviewReminderScheduler(t *testing.T) {
 	t.Setenv("APP_PUBLIC_URL", "https://example.invalid")
 	calls := 0
 	old := sendReminderEmail
-	sendReminderEmail = func(_ context.Context, recipient, subject, text, key string) error {
+	sendReminderEmail = func(_ context.Context, recipient, subject, text, html, key string) error {
 		calls++
 		if recipient != "test@example.invalid" || !strings.Contains(text, "Coffee") || !strings.HasPrefix(key, "review/") {
 			t.Errorf("incorrect reminder payload")
@@ -113,7 +113,7 @@ func TestReminderVerificationAndPreferences(t *testing.T) {
 	old := sendReminderEmail
 	defer func() { sendReminderEmail = old }()
 	var code string
-	sendReminderEmail = func(_ context.Context, recipient, subject, text, key string) error {
+	sendReminderEmail = func(_ context.Context, recipient, subject, text, html, key string) error {
 		parts := strings.Fields(text)
 		for i, v := range parts {
 			if v == "is" && i+1 < len(parts) {

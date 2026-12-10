@@ -18,6 +18,7 @@ type reminderPayload struct {
 	Email   string `json:"email"`
 	Subject string `json:"subject"`
 	Text    string `json:"text"`
+	HTML    string `json:"html,omitempty"`
 }
 
 const reminderSchedulerInterval = 5 * time.Minute
@@ -137,12 +138,17 @@ func (s *Server) runReviewReminders(ctx context.Context) error {
 				}
 				continue
 			}
-			e = s.store.Pool.QueryRow(ctx, `SELECT p.verified_email FROM review_reminder_preferences p JOIN local_sign_in l ON l.user_id=p.user_id WHERE p.user_id=$1 AND p.enabled AND p.verified_email=l.email`, userID).Scan(&payload.Email)
+			var displayName string
+			e = s.store.Pool.QueryRow(ctx, `SELECT p.verified_email, u.display_name FROM review_reminder_preferences p JOIN local_sign_in l ON l.user_id=p.user_id JOIN users u ON u.id=p.user_id WHERE p.user_id=$1 AND p.enabled AND p.verified_email=l.email`, userID).Scan(&payload.Email, &displayName)
 			if e != nil {
 				return e
 			}
 			payload.Subject = "Your Spendora review reminder"
-			payload.Text = fmt.Sprintf("You have %d transactions and %d messages waiting for review:\n\n%s\n\nOpen your review inbox: %s/review\n\nThis list reflects your inbox when the email was prepared.", len(items), unresolved, strings.Join(items, "\n"), strings.TrimRight(os.Getenv("APP_PUBLIC_URL"), "/"))
+			reviewURL := strings.TrimRight(os.Getenv("APP_PUBLIC_URL"), "/") + "/review"
+			payload.Text, payload.HTML, e = renderReviewEmail(displayName, items, unresolved, reviewURL)
+			if e != nil {
+				return e
+			}
 			raw, e = json.Marshal(payload)
 			if e != nil {
 				return e
@@ -152,7 +158,7 @@ func (s *Server) runReviewReminders(ctx context.Context) error {
 				return e
 			}
 		}
-		err = sendReminderEmail(ctx, payload.Email, payload.Subject, payload.Text, "review/"+userID+"/"+date)
+		err = sendReminderEmail(ctx, payload.Email, payload.Subject, payload.Text, payload.HTML, "review/"+userID+"/"+date)
 		if err != nil {
 			_, e := s.store.Pool.Exec(ctx, `UPDATE review_reminder_deliveries SET status=CASE WHEN attempts>=8 THEN 'failed' ELSE 'pending' END,next_attempt_at=now()+interval '5 minutes',lease_until=NULL,updated_at=now() WHERE user_id=$1 AND reminder_date=$2`, userID, date)
 			if e != nil {

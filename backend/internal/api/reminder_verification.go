@@ -27,12 +27,16 @@ func (s *Server) verificationHash(userID, code string) []byte {
 
 var sendReminderEmail = resendMail
 
-func resendMail(ctx context.Context, recipient, subject, text, key string) error {
+func resendMail(ctx context.Context, recipient, subject, text, html, key string) error {
 	apiKey, from := os.Getenv("RESEND_API_KEY"), os.Getenv("REMINDER_FROM_EMAIL")
 	if apiKey == "" || from == "" {
 		return fmt.Errorf("email delivery not configured")
 	}
-	body, err := json.Marshal(map[string]any{"from": from, "to": []string{recipient}, "subject": subject, "text": text})
+	message := map[string]any{"from": from, "to": []string{recipient}, "subject": subject, "text": text}
+	if html != "" {
+		message["html"] = html
+	}
+	body, err := json.Marshal(message)
 	if err != nil {
 		return err
 	}
@@ -89,7 +93,7 @@ func (s *Server) sendReminderVerification(w http.ResponseWriter, r *http.Request
 		writeError(w, 503, "verification_unavailable", "Could not request verification.")
 		return
 	}
-	if err = sendReminderEmail(r.Context(), email, "Your Spendora verification code", "Your Spendora email verification code is "+code+". It expires in 15 minutes. If you did not request it, ignore this email.", "verify/"+hex.EncodeToString(id)); err != nil {
+	if err = sendReminderEmail(r.Context(), email, "Your Spendora verification code", "Your Spendora email verification code is "+code+". It expires in 15 minutes. If you did not request it, ignore this email.", "", "verify/"+hex.EncodeToString(id)); err != nil {
 		writeError(w, 503, "mail_unavailable", "Email delivery is not configured or temporarily unavailable.")
 		return
 	}
