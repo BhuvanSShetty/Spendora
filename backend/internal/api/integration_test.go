@@ -279,13 +279,13 @@ func TestPostgreSQLAPI(t *testing.T) {
 		mustCall(t, server.URL, testToken, "PUT", path, map[string]any{"limit_minor": "130000", "expected_version": 1}, nil, 409)
 	})
 
-	t.Run("expired_capture_access", func(t *testing.T) {
+	t.Run("capture_available_without_entitlement", func(t *testing.T) {
 		server, u := testServer(t, pool)
 		if _, err = pool.Exec(ctx, `UPDATE subscriptions SET period_end=now()-interval '1 second' WHERE user_id=$1`, u.ID); err != nil {
 			t.Fatal(err)
 		}
-		mustCall(t, server.URL, testToken, "POST", "/v1/capture-tests", nil, nil, 403)
-		mustCall(t, server.URL, testToken, "POST", "/v1/capture-credentials", map[string]string{"name": "iPhone"}, nil, 403)
+		mustCall(t, server.URL, testToken, "POST", "/v1/capture-tests", nil, nil, 200)
+		mustCall(t, server.URL, testToken, "POST", "/v1/capture-credentials", map[string]string{"name": "iPhone"}, nil, 201)
 		mustCall(t, server.URL, testToken, "GET", "/v1/transactions", nil, nil, 200)
 	})
 }

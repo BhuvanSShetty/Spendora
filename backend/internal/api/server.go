@@ -47,10 +47,6 @@ func New(c config.Config, db *store.Store, cipher *secure.Cipher, logger *slog.L
 	responses := httpx.NewResponder(logger)
 	captures := capturesservice.NewCapture(db, cipher)
 	users := usersservice.NewUsers(db)
-	if c.Environment == "local" {
-		captures.EnableLocalAccess()
-		users.EnableLocalCapture()
-	}
 	categories := categoriesservice.NewCategories(db)
 	accounts := accountsservice.NewAccounts(db)
 	credentials := capturecredentialsservice.NewCaptureCredentials(db, captures)

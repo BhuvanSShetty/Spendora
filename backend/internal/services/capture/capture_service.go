@@ -13,7 +13,6 @@ import (
 )
 
 type CaptureRepository interface {
-	CanCapture(context.Context, string) (bool, error)
 	User(context.Context, string) (domain.User, error)
 	Capture(context.Context, string, string, domain.CaptureInput, domain.PreparedCapture) (domain.Capture, bool, error)
 	CaptureByID(context.Context, string, string) (domain.Capture, error)
@@ -34,26 +33,18 @@ type PayloadEncryptor interface {
 }
 
 type CaptureService struct {
-	repository  CaptureRepository
-	encryptor   PayloadEncryptor
-	localAccess bool
+	repository CaptureRepository
+	encryptor  PayloadEncryptor
 }
 
 func NewCapture(repository CaptureRepository, encryptor PayloadEncryptor) *CaptureService {
 	return &CaptureService{repository: repository, encryptor: encryptor}
 }
 
-func (s *CaptureService) EnableLocalAccess() { s.localAccess = true }
-
-func (s *CaptureService) RequireAccess(ctx context.Context, userID string) error {
-	if s.localAccess {
-		return nil
-	}
-	allowed, err := s.repository.CanCapture(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if !allowed {
+// Capture is available to every authenticated account. Credentials remain scoped
+// to their owner and are checked separately by authentication and repositories.
+func (s *CaptureService) RequireAccess(_ context.Context, userID string) error {
+	if userID == "" {
 		return domain.ErrForbidden
 	}
 	return nil

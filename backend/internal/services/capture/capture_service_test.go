@@ -46,10 +46,9 @@ func TestCaptureAccessAndTimezone(t *testing.T) {
 	repo := &fakeCaptureRepository{}
 	svc := NewCapture(repo, fakeEncryptor{})
 	input := domain.CaptureInput{ClientEventID: domain.NewID(), Sender: "BANK", Message: "Debited INR 450 at CAFE", MessageReceivedAt: time.Date(2025, 1, 1, 19, 0, 0, 0, time.UTC)}
-	if _, _, err := svc.Submit(context.Background(), domain.NewID(), "", input); !errors.Is(err, domain.ErrForbidden) || repo.writes != 0 {
-		t.Fatal("unpaid capture reached persistence")
+	if err := svc.RequireAccess(context.Background(), ""); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatal("anonymous access was allowed")
 	}
-	repo.allowed = true
 	if _, _, err := svc.Submit(context.Background(), domain.NewID(), domain.NewID(), input); err != nil {
 		t.Fatal(err)
 	}

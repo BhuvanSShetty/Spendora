@@ -13,28 +13,27 @@ type UserRepository interface {
 	User(context.Context, string) (domain.User, error)
 	SetDisplayName(context.Context, string, string) (domain.User, error)
 	Identity(context.Context, string, string) (domain.User, error)
-	CanCapture(context.Context, string) (bool, error)
 }
 
-type UserService struct { repository UserRepository; localCapture bool }
+type UserService struct{ repository UserRepository }
 
 func NewUsers(repository UserRepository) *UserService {
 	return &UserService{repository: repository}
 }
 
 func (s *UserService) Identity(ctx context.Context, issuer, subject string) (domain.User, error) {
-	if issuer == "" || subject == "" { return domain.User{}, domain.ErrInvalid }
+	if issuer == "" || subject == "" {
+		return domain.User{}, domain.ErrInvalid
+	}
 	return s.repository.Identity(ctx, issuer, subject)
 }
 
-func (s *UserService) EnableLocalCapture() { s.localCapture = true }
-
 func (s *UserService) Profile(ctx context.Context, userID string) (domain.User, bool, error) {
 	u, err := s.repository.User(ctx, userID)
-	if err != nil { return u, false, err }
-	if s.localCapture { return u, true, nil }
-	allowed, err := s.repository.CanCapture(ctx, userID)
-	return u, allowed, err
+	if err != nil {
+		return u, false, err
+	}
+	return u, true, nil
 }
 
 func (s *UserService) SetDisplayName(ctx context.Context, userID, name string) (domain.User, error) {
