@@ -81,7 +81,7 @@ function TransactionDensity() {
     </div>
     <div className="density-actions">
       <p className="form-note">Saved in this browser.</p>
-      <a className="text-button" href="#/transactions">View transactions</a>
+      <a className="text-button" href="/transactions">View transactions</a>
     </div>
   </section>;
 }

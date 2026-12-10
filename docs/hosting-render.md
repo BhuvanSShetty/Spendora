@@ -131,9 +131,11 @@ Leave off `/api` and `/v1` from the direct API base. Update API `CORS_ORIGINS` t
 exact Static Site origin, then redeploy/restart the API as needed. Preview origins
 must be individually allowed; the backend does not accept wildcard origins.
 
-The UI currently uses hash routes such as `/#/analytics`, so a catch-all SPA rewrite
-is not needed for its current navigation. Set a custom domain in the provider when
-ready and update CORS and identity-provider URLs to match it.
+In the static site’s **Redirects/Rewrites** settings, add a **Rewrite** from `/*`
+to `/index.html`. This serves the app for direct visits and refreshes on paths such
+as `/analytics`. Existing hash links are converted to clean paths by the app. Set
+a custom domain in the provider when ready and update CORS and identity-provider
+URLs to match it.
 
 Alternatively, skip this step and follow the Vercel guide for the frontend.
 

@@ -411,7 +411,7 @@ after the successful POST**, replacing its simple success notification if desire
 3. Under Review now, add **URL** with your website's review address:
 
    ```text
-   https://app.example.com/#/review
+   https://app.example.com/review
    ```
 
 4. Add **Open URLs**, selecting that URL.

@@ -91,8 +91,9 @@ requests to the API. This is a proxy rather than a 301/302 redirect; the prefix 
 removed by the destination mapping. [Vercel external rewrites](https://vercel.com/docs/routing/rewrites).
 
 The file above is an example to add when choosing this option; it is not already
-installed by this documentation change. No catch-all rewrite is required for the
-current hash-based UI routes such as `/#/budgets`.
+installed by this documentation change. Configure an SPA fallback to `/index.html`
+for clean UI paths such as `/budgets`, while preserving any `/api` proxy rule and
+static assets. Direct visits and refreshes require that fallback.
 
 Keep the website origin in backend `CORS_ORIGINS` because browser requests may
 arrive with their original Origin header. Verify POST bodies and Authorization,

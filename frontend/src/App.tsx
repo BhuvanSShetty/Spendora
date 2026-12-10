@@ -19,9 +19,10 @@ import { LoansPage } from './pages/LoansPage';
 import { ReviewPage } from './pages/ReviewPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { routeFromLocation, routePath } from './lib/routes';
 
 function currentRoute() {
-  return window.location.hash.replace(/^#\/?/, '');
+  return routeFromLocation(window.location);
 }
 
 function isWorkspacePage(route: string): route is Page {
@@ -37,9 +38,10 @@ export default function App() {
   const requestedPage = useRef<Page | null>(isWorkspacePage(route) ? route : null);
 
   useEffect(() => {
-    const handleRoute = () => setRoute(currentRoute());
+    const handleRoute = () => { navigationVersion.current += 1; setRoute(currentRoute()); };
+    window.addEventListener('popstate', handleRoute);
     window.addEventListener('hashchange', handleRoute);
-    return () => window.removeEventListener('hashchange', handleRoute);
+    return () => { window.removeEventListener('popstate', handleRoute); window.removeEventListener('hashchange', handleRoute); };
   }, []);
 
   useLayoutEffect(() => {
@@ -49,8 +51,8 @@ export default function App() {
       : route === 'register' ? 'register' : 'login';
 
     if (signedIn) requestedPage.current = null;
-    if (window.location.hash !== `#/${next}`) {
-      window.history.replaceState(window.history.state, '', `#/${next}`);
+    if (window.location.pathname !== routePath(next) || window.location.hash.startsWith('#/')) {
+      window.history.replaceState(window.history.state, '', `${routePath(next)}${window.location.search}`);
     }
     if (next !== route) setRoute(next);
   }, [route, signedIn, restoringSession, sessionError]);
@@ -58,12 +60,12 @@ export default function App() {
   function navigate(next: Page | AuthRoute, replace = false) {
     if (next === route) return;
     const version = ++navigationVersion.current;
-    const from = window.location.hash;
+    const from = window.location.href;
 
     function updateRoute() {
-      if (version !== navigationVersion.current || window.location.hash !== from) return;
-      if (replace) window.history.replaceState(window.history.state, '', `#/${next}`);
-      else window.location.hash = `/${next}`;
+      if (version !== navigationVersion.current || window.location.href !== from) return;
+      if (replace) window.history.replaceState(window.history.state, '', routePath(next));
+      else window.history.pushState(window.history.state, '', routePath(next));
       setRoute(next);
     }
 
@@ -75,6 +77,22 @@ export default function App() {
 
     document.startViewTransition(() => flushSync(updateRoute));
   }
+
+  useEffect(() => {
+    function handleLink(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!(anchor instanceof HTMLAnchorElement) || anchor.hasAttribute('download') || (anchor.target && anchor.target !== '_self')) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin || url.search || url.hash) return;
+      const next = routeFromLocation(url);
+      if (!isWorkspacePage(next) && next !== 'login' && next !== 'register') return;
+      event.preventDefault();
+      navigate(next);
+    }
+    document.addEventListener('click', handleLink);
+    return () => document.removeEventListener('click', handleLink);
+  }, [route]);
 
   if (restoringSession || sessionError) {
     return <main className="session-status" aria-busy={restoringSession}>

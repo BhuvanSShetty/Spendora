@@ -108,7 +108,7 @@ func (s *Server) runReviewReminders(ctx context.Context) error {
 				return e
 			}
 			payload.Subject = "Your Spendora review reminder"
-			payload.Text = fmt.Sprintf("You have %d transactions and %d messages waiting for review:\n\n%s\n\nOpen your review inbox: %s/#/review\n\nThis list reflects your inbox when the email was prepared.", len(items), unresolved, strings.Join(items, "\n"), strings.TrimRight(os.Getenv("APP_PUBLIC_URL"), "/"))
+			payload.Text = fmt.Sprintf("You have %d transactions and %d messages waiting for review:\n\n%s\n\nOpen your review inbox: %s/review\n\nThis list reflects your inbox when the email was prepared.", len(items), unresolved, strings.Join(items, "\n"), strings.TrimRight(os.Getenv("APP_PUBLIC_URL"), "/"))
 			raw, e = json.Marshal(payload)
 			if e != nil {
 				return e
