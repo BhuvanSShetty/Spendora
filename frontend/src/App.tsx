@@ -19,7 +19,7 @@ import { LoansPage } from './pages/LoansPage';
 import { ReviewPage } from './pages/ReviewPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { routeFromLocation, routePath } from './lib/routes';
+import { normalizeLegacyHash, routeFromLocation, routePath } from './lib/routes';
 
 function currentRoute() {
   return routeFromLocation(window.location);
@@ -38,9 +38,15 @@ export default function App() {
   const requestedPage = useRef<Page | null>(isWorkspacePage(route) ? route : null);
 
   useEffect(() => {
-    const handleRoute = () => { navigationVersion.current += 1; setRoute(currentRoute()); };
+    const handleRoute = () => {
+      navigationVersion.current += 1;
+      const next = currentRoute();
+      normalizeLegacyHash(window.location, window.history, (value) => isWorkspacePage(value) || value === 'login' || value === 'register');
+      setRoute(next);
+    };
     window.addEventListener('popstate', handleRoute);
     window.addEventListener('hashchange', handleRoute);
+    handleRoute();
     return () => { window.removeEventListener('popstate', handleRoute); window.removeEventListener('hashchange', handleRoute); };
   }, []);
 
