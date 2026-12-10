@@ -12,7 +12,14 @@ const bars = [31, 53, 42, 72, 55, 83, 67, 95, 74, 60, 87, 70];
 
 export function LandingPage({ signedIn, onNavigate }: { signedIn: boolean; onNavigate: (route: 'login' | 'register' | 'overview' | 'connections') => void }) {
   const start = () => onNavigate(signedIn ? 'overview' : 'register');
-  useEffect(() => { document.title = 'Spendora · Keep track of your spending'; }, []);
+  useEffect(() => {
+    document.title = 'Spendora · Keep track of your spending';
+    if (window.location.hash && window.location.hash !== '#how-it-works') return;
+    if (window.location.hash === '#how-it-works') {
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
+    }
+    document.getElementById('how-it-works')?.scrollIntoView();
+  }, []);
   return <div className="landing">
     <header className="landing-nav"><a href="/" className="landing-brand" aria-label="Spendora home"><Brand /></a><nav aria-label="Main navigation"><a href="#how-it-works" className="landing-nav-link">How it works</a><a href="#features" className="landing-nav-link">Features</a>{!signedIn && <button className="landing-signin" onClick={() => onNavigate('login')}>Sign in</button>}<button className="landing-nav-cta" onClick={start}>{signedIn ? 'Open workspace' : 'Get started'} <ArrowUpRight size={15} /></button></nav></header>
     <main>
