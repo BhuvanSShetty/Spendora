@@ -1,8 +1,8 @@
 package dashboard
 
 import (
-	"net/http"
 	controller "expensetracker/internal/controllers/dashboard"
+	"net/http"
 )
 
 func Register(router *http.ServeMux, handler *controller.Controller) {

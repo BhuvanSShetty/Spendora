@@ -11,7 +11,7 @@ import (
 )
 
 type Controller struct {
-	service *service.CategoryService
+	service   *service.CategoryService
 	responses *httpx.Responder
 }
 
@@ -108,7 +108,9 @@ func (h *Controller) SetColor(w http.ResponseWriter, r *http.Request) {
 // Delete removes the category while preserving its transaction records.
 func (h *Controller) Delete(w http.ResponseWriter, r *http.Request) {
 	id, ok := httpx.PathID(w, r, "id")
-	if !ok { return }
+	if !ok {
+		return
+	}
 	if err := h.service.Delete(r.Context(), httpx.Actor(r).UserID, id); err != nil {
 		h.responses.Fail(w, r, err)
 		return

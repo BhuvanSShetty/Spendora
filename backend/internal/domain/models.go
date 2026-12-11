@@ -1,15 +1,15 @@
 package domain
 
 import (
-	users "expensetracker/internal/models/user"
-	categories "expensetracker/internal/models/category"
 	accounts "expensetracker/internal/models/account"
-	transactions "expensetracker/internal/models/transaction"
+	budgets "expensetracker/internal/models/budget"
 	captures "expensetracker/internal/models/capture"
 	capturecredentials "expensetracker/internal/models/capture_credential"
-	budgets "expensetracker/internal/models/budget"
+	categories "expensetracker/internal/models/category"
 	"expensetracker/internal/models/dashboard"
 	jobs "expensetracker/internal/models/job"
+	transactions "expensetracker/internal/models/transaction"
+	users "expensetracker/internal/models/user"
 )
 
 type User = users.User

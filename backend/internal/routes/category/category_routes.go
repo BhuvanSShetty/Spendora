@@ -1,8 +1,8 @@
 package category
 
 import (
-	"net/http"
 	controller "expensetracker/internal/controllers/category"
+	"net/http"
 )
 
 func Register(router *http.ServeMux, handler *controller.Controller) {

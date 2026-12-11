@@ -1,14 +1,14 @@
 package user
 
 import (
+	"context"
 	"expensetracker/internal/repositories/shared"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"context"
 
 	"expensetracker/internal/domain"
 )
 
-type Repository struct { Pool *pgxpool.Pool }
+type Repository struct{ Pool *pgxpool.Pool }
 
 func (s *Repository) Identity(ctx context.Context, issuer, subject string) (domain.User, error) {
 	var u domain.User

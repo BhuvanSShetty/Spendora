@@ -10,7 +10,7 @@ import (
 )
 
 type Controller struct {
-	service *service.UserService
+	service   *service.UserService
 	responses *httpx.Responder
 }
 
@@ -25,7 +25,7 @@ func (h *Controller) Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, map[string]any{
-		"user": u,
+		"user":         u,
 		"capabilities": map[string]bool{"automatic_capture": allowed},
 	})
 }

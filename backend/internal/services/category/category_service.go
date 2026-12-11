@@ -18,7 +18,7 @@ type CategoryRepository interface {
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
-type CategoryService struct { repository CategoryRepository }
+type CategoryService struct{ repository CategoryRepository }
 
 func NewCategories(repository CategoryRepository) *CategoryService {
 	return &CategoryService{repository: repository}
@@ -30,7 +30,9 @@ func (s *CategoryService) List(ctx context.Context, userID string) ([]domain.Cat
 
 func (s *CategoryService) Create(ctx context.Context, userID string, input domain.Category) (domain.Category, error) {
 	input.Name = strings.TrimSpace(input.Name)
-	if input.Color == "" { input.Color = "#0F766E" }
+	if input.Color == "" {
+		input.Color = "#0F766E"
+	}
 	if len(input.Name) < 1 || len(input.Name) > 80 ||
 		(input.Kind != "expense" && input.Kind != "income") ||
 		!colorPattern.MatchString(input.Color) {
@@ -55,6 +57,8 @@ func (s *CategoryService) SetColor(ctx context.Context, userID, id, color string
 }
 
 func (s *CategoryService) Delete(ctx context.Context, userID, id string) error {
-	if !domain.ValidID(userID) || !domain.ValidID(id) { return domain.ErrInvalid }
+	if !domain.ValidID(userID) || !domain.ValidID(id) {
+		return domain.ErrInvalid
+	}
 	return s.repository.DeleteCategory(ctx, userID, id)
 }

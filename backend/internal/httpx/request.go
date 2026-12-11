@@ -13,12 +13,22 @@ import (
 
 func DecodeTransactionCursor(value string) (domain.TransactionCursor, error) {
 	var cursor domain.TransactionCursor
-	if value == "" { return cursor, nil }
-	if len(value) > 256 { return cursor, domain.ErrInvalid }
+	if value == "" {
+		return cursor, nil
+	}
+	if len(value) > 256 {
+		return cursor, domain.ErrInvalid
+	}
 	data, err := base64.RawURLEncoding.DecodeString(value)
-	if err != nil { return cursor, domain.ErrInvalid }
-	if err = json.Unmarshal(data, &cursor); err != nil || !domain.ValidID(cursor.ID) { return cursor, domain.ErrInvalid }
-	if _, err = time.Parse(time.DateOnly, cursor.Date); err != nil { return cursor, domain.ErrInvalid }
+	if err != nil {
+		return cursor, domain.ErrInvalid
+	}
+	if err = json.Unmarshal(data, &cursor); err != nil || !domain.ValidID(cursor.ID) {
+		return cursor, domain.ErrInvalid
+	}
+	if _, err = time.Parse(time.DateOnly, cursor.Date); err != nil {
+		return cursor, domain.ErrInvalid
+	}
 	return cursor, nil
 }
 

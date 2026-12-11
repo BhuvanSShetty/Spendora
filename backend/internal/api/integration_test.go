@@ -302,7 +302,6 @@ func TestPostgreSQLAPI(t *testing.T) {
 		mustCall(t, a.URL, credential.Token, "POST", "/v1/capture-tests", nil, nil, 401)
 	})
 
-
 	t.Run("delete_category_preserves_transactions", func(t *testing.T) {
 		a, user := testServer(t, pool)
 		b, _ := testServer(t, pool)
@@ -327,14 +326,24 @@ func TestPostgreSQLAPI(t *testing.T) {
 		if err := pool.QueryRow(ctx, `SELECT category_id IS NULL FROM transactions WHERE user_id=$1 AND id=$2 AND deleted_at IS NOT NULL`, user.ID, deleted.ID).Scan(&detached); err != nil || !detached {
 			t.Fatalf("soft-deleted transaction was not detached: %v", err)
 		}
-		type budgetList struct { Items []domain.Budget `json:"items"` }
+		type budgetList struct {
+			Items []domain.Budget `json:"items"`
+		}
 		for _, month := range []string{"2026-11", "2026-12"} {
 			items := decodeResponse[budgetList](t, mustCall(t, a.URL, testToken, "GET", "/v1/budgets?month="+month, nil, nil, 200)).Items
-			for _, item := range items { if item.CategoryID == cat.ID { t.Fatal("deleted category budget remained") } }
-			if month == "2026-12" && (len(items) != 1 || items[0].CategoryID != other.ID) { t.Fatalf("unrelated budget was changed: %+v", items) }
+			for _, item := range items {
+				if item.CategoryID == cat.ID {
+					t.Fatal("deleted category budget remained")
+				}
+			}
+			if month == "2026-12" && (len(items) != 1 || items[0].CategoryID != other.ID) {
+				t.Fatalf("unrelated budget was changed: %+v", items)
+			}
 		}
 		d := decodeResponse[domain.Dashboard](t, mustCall(t, a.URL, testToken, "GET", "/v1/dashboard?month=2026-12", nil, nil, 200))
-		if d.NetSpendingMinor != "45000" || len(d.Categories) != 1 || d.Categories[0].Name != "Uncategorised" { t.Fatalf("incorrect totals after category deletion: %+v", d) }
+		if d.NetSpendingMinor != "45000" || len(d.Categories) != 1 || d.Categories[0].Name != "Uncategorised" {
+			t.Fatalf("incorrect totals after category deletion: %+v", d)
+		}
 		mustCall(t, a.URL, testToken, "POST", "/v1/categories", map[string]string{"name": "Food", "kind": "expense"}, nil, 201)
 	})
 

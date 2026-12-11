@@ -4,18 +4,18 @@ package repositories
 import (
 	"context"
 	"expensetracker/internal/domain"
-	"github.com/jackc/pgx/v5/pgxpool"
-	usersrepo "expensetracker/internal/repositories/user"
-	categoriesrepo "expensetracker/internal/repositories/category"
 	accountsrepo "expensetracker/internal/repositories/account"
-	transactionsrepo "expensetracker/internal/repositories/transaction"
+	budgetsrepo "expensetracker/internal/repositories/budget"
 	capturesrepo "expensetracker/internal/repositories/capture"
 	capturecredentialsrepo "expensetracker/internal/repositories/capture_credential"
-	budgetsrepo "expensetracker/internal/repositories/budget"
+	categoriesrepo "expensetracker/internal/repositories/category"
 	dashboardrepo "expensetracker/internal/repositories/dashboard"
-	subscriptionsrepo "expensetracker/internal/repositories/subscription"
 	jobsrepo "expensetracker/internal/repositories/job"
 	loansrepo "expensetracker/internal/repositories/loan"
+	subscriptionsrepo "expensetracker/internal/repositories/subscription"
+	transactionsrepo "expensetracker/internal/repositories/transaction"
+	usersrepo "expensetracker/internal/repositories/user"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type UserRepository = usersrepo.Repository
@@ -47,27 +47,33 @@ type Store struct {
 
 func New(pool *pgxpool.Pool) *Store {
 	return &Store{
-		Pool: pool,
-		UserRepository: &usersrepo.Repository{Pool: pool},
-		CategoryRepository: &categoriesrepo.Repository{Pool: pool},
-		AccountRepository: &accountsrepo.Repository{Pool: pool},
-		TransactionRepository: &transactionsrepo.Repository{Pool: pool},
-		CaptureRepository: &capturesrepo.Repository{Pool: pool},
+		Pool:                        pool,
+		UserRepository:              &usersrepo.Repository{Pool: pool},
+		CategoryRepository:          &categoriesrepo.Repository{Pool: pool},
+		AccountRepository:           &accountsrepo.Repository{Pool: pool},
+		TransactionRepository:       &transactionsrepo.Repository{Pool: pool},
+		CaptureRepository:           &capturesrepo.Repository{Pool: pool},
 		CaptureCredentialRepository: &capturecredentialsrepo.Repository{Pool: pool},
-		BudgetRepository: &budgetsrepo.Repository{Pool: pool},
-		DashboardRepository: &dashboardrepo.Repository{Pool: pool},
-		SubscriptionRepository: &subscriptionsrepo.Repository{Pool: pool},
-		JobRepository: &jobsrepo.Repository{Pool: pool},
-		LoanRepository: &loansrepo.Repository{Pool: pool},
+		BudgetRepository:            &budgetsrepo.Repository{Pool: pool},
+		DashboardRepository:         &dashboardrepo.Repository{Pool: pool},
+		SubscriptionRepository:      &subscriptionsrepo.Repository{Pool: pool},
+		JobRepository:               &jobsrepo.Repository{Pool: pool},
+		LoanRepository:              &loansrepo.Repository{Pool: pool},
 	}
 }
 
 func (s *Store) EnsureLocalUser(ctx context.Context) (domain.User, error) {
 	user, err := s.Identity(ctx, "local", "local-owner")
-	if err != nil { return user, err }
+	if err != nil {
+		return user, err
+	}
 	allowed, err := s.CanCapture(ctx, user.ID)
-	if err != nil { return user, err }
-	if !allowed { err = s.GrantCapture(ctx, user.ID, "local", 30) }
+	if err != nil {
+		return user, err
+	}
+	if !allowed {
+		err = s.GrantCapture(ctx, user.ID, "local", 30)
+	}
 	return user, err
 }
 

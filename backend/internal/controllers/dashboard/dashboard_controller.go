@@ -1,13 +1,13 @@
 package dashboard
 
 import (
-	"net/http"
 	"expensetracker/internal/httpx"
 	service "expensetracker/internal/services/dashboard"
+	"net/http"
 )
 
 type Controller struct {
-	service *service.DashboardService
+	service   *service.DashboardService
 	responses *httpx.Responder
 }
 
@@ -22,6 +22,9 @@ func (h *Controller) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d, err := h.service.Get(r.Context(), httpx.Actor(r).UserID, month)
-	if err != nil { h.responses.Fail(w, r, err); return }
+	if err != nil {
+		h.responses.Fail(w, r, err)
+		return
+	}
 	httpx.JSON(w, http.StatusOK, d)
 }

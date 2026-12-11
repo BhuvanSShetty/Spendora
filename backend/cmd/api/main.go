@@ -63,7 +63,15 @@ func run(logger *slog.Logger) error {
 	go application.RunReminderScheduler(ctx, logger)
 	go runRenderSelfPing(ctx, logger)
 	handler := application.Handler()
-	server := &http.Server{Addr: cfg.ListenAddr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
+	server := &http.Server{
+		Addr:              cfg.ListenAddr,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
+	}
 	errors := make(chan error, 1)
 	go func() {
 		logger.Info("API listening", "address", cfg.ListenAddr, "environment", cfg.Environment)

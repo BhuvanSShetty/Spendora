@@ -11,15 +11,16 @@ type BudgetRepository interface {
 	PutBudget(context.Context, string, string, string, int64, int64) (domain.Budget, error)
 }
 
-type BudgetService struct { repository BudgetRepository }
+type BudgetService struct{ repository BudgetRepository }
 
 func NewBudgets(repository BudgetRepository) *BudgetService {
 	return &BudgetService{repository: repository}
 }
 
-
 func (s *BudgetService) List(ctx context.Context, userID, month string) ([]domain.Budget, error) {
-	if !domain.ValidMonth(month) { return nil, domain.ErrInvalid }
+	if !domain.ValidMonth(month) {
+		return nil, domain.ErrInvalid
+	}
 	return s.repository.Budgets(ctx, userID, month)
 }
 

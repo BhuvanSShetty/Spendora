@@ -6,7 +6,7 @@ import (
 )
 
 type Principal struct {
-	UserID string
+	UserID       string
 	CredentialID string
 }
 type principalKey struct{}

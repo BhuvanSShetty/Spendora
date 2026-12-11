@@ -3,37 +3,37 @@
 package routes
 
 import (
-	"net/http"
-	userscontroller "expensetracker/internal/controllers/user"
-	usersroutes "expensetracker/internal/routes/user"
-	categoriescontroller "expensetracker/internal/controllers/category"
-	categoriesroutes "expensetracker/internal/routes/category"
 	accountscontroller "expensetracker/internal/controllers/account"
-	accountsroutes "expensetracker/internal/routes/account"
-	capturecredentialscontroller "expensetracker/internal/controllers/capture_credential"
-	capturecredentialsroutes "expensetracker/internal/routes/capture_credential"
-	capturescontroller "expensetracker/internal/controllers/capture"
-	capturesroutes "expensetracker/internal/routes/capture"
-	transactionscontroller "expensetracker/internal/controllers/transaction"
-	transactionsroutes "expensetracker/internal/routes/transaction"
 	budgetscontroller "expensetracker/internal/controllers/budget"
-	budgetsroutes "expensetracker/internal/routes/budget"
+	capturescontroller "expensetracker/internal/controllers/capture"
+	capturecredentialscontroller "expensetracker/internal/controllers/capture_credential"
+	categoriescontroller "expensetracker/internal/controllers/category"
 	dashboardcontroller "expensetracker/internal/controllers/dashboard"
-	dashboardroutes "expensetracker/internal/routes/dashboard"
 	loanscontroller "expensetracker/internal/controllers/loan"
+	transactionscontroller "expensetracker/internal/controllers/transaction"
+	userscontroller "expensetracker/internal/controllers/user"
+	accountsroutes "expensetracker/internal/routes/account"
+	budgetsroutes "expensetracker/internal/routes/budget"
+	capturesroutes "expensetracker/internal/routes/capture"
+	capturecredentialsroutes "expensetracker/internal/routes/capture_credential"
+	categoriesroutes "expensetracker/internal/routes/category"
+	dashboardroutes "expensetracker/internal/routes/dashboard"
 	loansroutes "expensetracker/internal/routes/loan"
+	transactionsroutes "expensetracker/internal/routes/transaction"
+	usersroutes "expensetracker/internal/routes/user"
+	"net/http"
 )
 
 type Controllers struct {
-	Users *userscontroller.Controller
-	Categories *categoriescontroller.Controller
-	Accounts *accountscontroller.Controller
+	Users              *userscontroller.Controller
+	Categories         *categoriescontroller.Controller
+	Accounts           *accountscontroller.Controller
 	CaptureCredentials *capturecredentialscontroller.Controller
-	Captures *capturescontroller.Controller
-	Transactions *transactionscontroller.Controller
-	Budgets *budgetscontroller.Controller
-	Dashboard *dashboardcontroller.Controller
-	Loans *loanscontroller.Controller
+	Captures           *capturescontroller.Controller
+	Transactions       *transactionscontroller.Controller
+	Budgets            *budgetscontroller.Controller
+	Dashboard          *dashboardcontroller.Controller
+	Loans              *loanscontroller.Controller
 }
 
 func New(handlers Controllers) http.Handler {

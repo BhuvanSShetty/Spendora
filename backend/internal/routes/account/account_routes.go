@@ -1,8 +1,8 @@
 package account
 
 import (
-	"net/http"
 	controller "expensetracker/internal/controllers/account"
+	"net/http"
 )
 
 func Register(router *http.ServeMux, handler *controller.Controller) {

@@ -10,7 +10,7 @@ import (
 )
 
 type Controller struct {
-	service *service.AccountService
+	service   *service.AccountService
 	responses *httpx.Responder
 }
 

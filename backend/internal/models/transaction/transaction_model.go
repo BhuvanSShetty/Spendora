@@ -1,8 +1,8 @@
 package transaction
 
 import (
-	"expensetracker/internal/core"
 	"errors"
+	"expensetracker/internal/core"
 	"time"
 )
 
@@ -19,14 +19,30 @@ type TransactionInput struct {
 }
 
 func (t TransactionInput) Validate() error {
-	if t.AmountMinor <= 0 || t.AmountMinor > 1_000_000_000_000 { return errors.New("amount_minor must be a positive integer string, at most 1000000000000") }
-	if t.Currency != "INR" { return errors.New("only INR is supported") }
-	if t.Kind != "expense" && t.Kind != "income" && t.Kind != "transfer" && t.Kind != "refund" { return errors.New("invalid transaction kind") }
-	if _, err := time.Parse(time.DateOnly, t.TransactionDate); err != nil { return errors.New("transaction_date must be YYYY-MM-DD") }
-	if t.ReviewStatus != "needs_review" && t.ReviewStatus != "confirmed" && t.ReviewStatus != "excluded" { return errors.New("invalid review_status") }
-	if t.AccountID != nil && !core.ValidID(*t.AccountID) { return errors.New("invalid account_id") }
-	if t.CategoryID != nil && !core.ValidID(*t.CategoryID) { return errors.New("invalid category_id") }
-	if len(t.Merchant) > 200 || len(t.Remarks) > 2000 { return errors.New("merchant or remarks too long") }
+	if t.AmountMinor <= 0 || t.AmountMinor > 1_000_000_000_000 {
+		return errors.New("amount_minor must be a positive integer string, at most 1000000000000")
+	}
+	if t.Currency != "INR" {
+		return errors.New("only INR is supported")
+	}
+	if t.Kind != "expense" && t.Kind != "income" && t.Kind != "transfer" && t.Kind != "refund" {
+		return errors.New("invalid transaction kind")
+	}
+	if _, err := time.Parse(time.DateOnly, t.TransactionDate); err != nil {
+		return errors.New("transaction_date must be YYYY-MM-DD")
+	}
+	if t.ReviewStatus != "needs_review" && t.ReviewStatus != "confirmed" && t.ReviewStatus != "excluded" {
+		return errors.New("invalid review_status")
+	}
+	if t.AccountID != nil && !core.ValidID(*t.AccountID) {
+		return errors.New("invalid account_id")
+	}
+	if t.CategoryID != nil && !core.ValidID(*t.CategoryID) {
+		return errors.New("invalid category_id")
+	}
+	if len(t.Merchant) > 200 || len(t.Remarks) > 2000 {
+		return errors.New("merchant or remarks too long")
+	}
 	return nil
 }
 

@@ -8,7 +8,7 @@ import (
 )
 
 type Controller struct {
-	service *service.CaptureCredentialService
+	service   *service.CaptureCredentialService
 	responses *httpx.Responder
 }
 
@@ -51,9 +51,9 @@ func (h *Controller) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusCreated, map[string]any{
 		"credential": c,
-		"token": secret,
-		"scope": "capture:write",
-		"notice": "Save this token now. It will not be shown again.",
+		"token":      secret,
+		"scope":      "capture:write",
+		"notice":     "Save this token now. It will not be shown again.",
 	})
 }
 

@@ -12,7 +12,7 @@ import (
 )
 
 type Controller struct {
-	service *service.TransactionService
+	service   *service.TransactionService
 	responses *httpx.Responder
 }
 
@@ -22,51 +22,78 @@ func New(svc *service.TransactionService, responses *httpx.Responder) *Controlle
 
 func (h *Controller) Create(w http.ResponseWriter, r *http.Request) {
 	key, ok := httpx.RequestKey(w, r)
-	if !ok { return }
+	if !ok {
+		return
+	}
 	var input domain.TransactionInput
-	if !httpx.Decode(w, r, &input) { return }
+	if !httpx.Decode(w, r, &input) {
+		return
+	}
 	if err := input.Validate(); err != nil {
 		httpx.Error(w, http.StatusUnprocessableEntity, "invalid_transaction", err.Error())
 		return
 	}
 	t, replay, err := h.service.Create(r.Context(), httpx.Actor(r).UserID, key, input)
-	if err != nil { h.responses.Fail(w, r, err); return }
-	if replay { w.Header().Set("Idempotent-Replay", "true") }
+	if err != nil {
+		h.responses.Fail(w, r, err)
+		return
+	}
+	if replay {
+		w.Header().Set("Idempotent-Replay", "true")
+	}
 	w.Header().Set("ETag", fmt.Sprintf("\"%d\"", t.Version))
 	httpx.JSON(w, http.StatusCreated, t)
 }
 
 func (h *Controller) Get(w http.ResponseWriter, r *http.Request) {
 	id, ok := httpx.PathID(w, r, "id")
-	if !ok { return }
+	if !ok {
+		return
+	}
 	t, err := h.service.Get(r.Context(), httpx.Actor(r).UserID, id)
-	if err != nil { h.responses.Fail(w, r, err); return }
+	if err != nil {
+		h.responses.Fail(w, r, err)
+		return
+	}
 	w.Header().Set("ETag", fmt.Sprintf("\"%d\"", t.Version))
 	httpx.JSON(w, http.StatusOK, t)
 }
 
 func (h *Controller) Replace(w http.ResponseWriter, r *http.Request) {
 	id, ok := httpx.PathID(w, r, "id")
-	if !ok { return }
+	if !ok {
+		return
+	}
 	version, ok := httpx.ExpectedVersion(w, r)
-	if !ok { return }
+	if !ok {
+		return
+	}
 	var input domain.TransactionInput
-	if !httpx.Decode(w, r, &input) { return }
+	if !httpx.Decode(w, r, &input) {
+		return
+	}
 	if err := input.Validate(); err != nil {
 		httpx.Error(w, http.StatusUnprocessableEntity, "invalid_transaction", err.Error())
 		return
 	}
 	t, err := h.service.Replace(r.Context(), httpx.Actor(r).UserID, id, version, input)
-	if err != nil { h.responses.Fail(w, r, err); return }
+	if err != nil {
+		h.responses.Fail(w, r, err)
+		return
+	}
 	w.Header().Set("ETag", fmt.Sprintf("\"%d\"", t.Version))
 	httpx.JSON(w, http.StatusOK, t)
 }
 
 func (h *Controller) Delete(w http.ResponseWriter, r *http.Request) {
 	id, ok := httpx.PathID(w, r, "id")
-	if !ok { return }
+	if !ok {
+		return
+	}
 	version, ok := httpx.ExpectedVersion(w, r)
-	if !ok { return }
+	if !ok {
+		return
+	}
 	if err := h.service.Delete(r.Context(), httpx.Actor(r).UserID, id, version); err != nil {
 		h.responses.Fail(w, r, err)
 		return
@@ -115,6 +142,9 @@ func (h *Controller) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page, err := h.service.List(r.Context(), httpx.Actor(r).UserID, f)
-	if err != nil { h.responses.Fail(w, r, err); return }
+	if err != nil {
+		h.responses.Fail(w, r, err)
+		return
+	}
 	httpx.JSON(w, http.StatusOK, page)
 }

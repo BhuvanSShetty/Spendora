@@ -12,7 +12,7 @@ type AccountRepository interface {
 	CreateAccount(context.Context, string, domain.Account) (domain.Account, error)
 }
 
-type AccountService struct { repository AccountRepository }
+type AccountService struct{ repository AccountRepository }
 
 func NewAccounts(repository AccountRepository) *AccountService {
 	return &AccountService{repository: repository}

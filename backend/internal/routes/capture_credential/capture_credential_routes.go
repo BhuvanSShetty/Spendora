@@ -1,8 +1,8 @@
 package capturecredential
 
 import (
-	"net/http"
 	controller "expensetracker/internal/controllers/capture_credential"
+	"net/http"
 )
 
 func Register(router *http.ServeMux, handler *controller.Controller) {

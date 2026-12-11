@@ -1,23 +1,27 @@
 package category
 
 import (
+	"context"
 	"expensetracker/internal/repositories/shared"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"context"
 
 	"expensetracker/internal/domain"
 )
 
-type Repository struct { Pool *pgxpool.Pool }
+type Repository struct{ Pool *pgxpool.Pool }
 
 func (s *Repository) Categories(ctx context.Context, userID string) ([]domain.Category, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT id::text,name,kind,color FROM categories WHERE user_id=$1 ORDER BY name,id`, userID)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
 	result := []domain.Category{}
 	for rows.Next() {
 		var c domain.Category
-		if err = rows.Scan(&c.ID, &c.Name, &c.Kind, &c.Color); err != nil { return nil, err }
+		if err = rows.Scan(&c.ID, &c.Name, &c.Kind, &c.Color); err != nil {
+			return nil, err
+		}
 		result = append(result, c)
 	}
 	return result, rows.Err()
@@ -47,7 +51,9 @@ func (s *Repository) SetCategoryColor(ctx context.Context, userID, id, color str
 // budget atomically. The row lock blocks new references while the deletion runs.
 func (s *Repository) DeleteCategory(ctx context.Context, userID, id string) error {
 	tx, err := s.Pool.Begin(ctx)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer tx.Rollback(context.Background())
 	var found string
 	if err = tx.QueryRow(ctx, `SELECT id::text FROM categories WHERE user_id=$1 AND id=$2 FOR UPDATE`, userID, id).Scan(&found); err != nil {
