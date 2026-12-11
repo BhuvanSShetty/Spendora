@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { copyBudgetLimits } from './budgetCopy';
 import type { Budget } from '../types';
 
-const entry = (categoryId: string, version: number, limitMinor = 10000): Budget => ({ categoryId, month: '2026-11', limitMinor, version });
+const entry = (categoryId: string, version: number, limitMinor = 10000): Budget => ({
+  categoryId,
+  month: '2026-11',
+  limitMinor,
+  version,
+});
 
 describe('copying category budgets', () => {
   const source = [entry('food', 1), entry('travel', 3, 0), entry('removed', 1)];
@@ -27,7 +32,10 @@ describe('copying category budgets', () => {
 
   it('stops and reports partial progress after a failed save', async () => {
     const items = [entry('a', 1), entry('b', 1), entry('c', 1)];
-    const save = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('version conflict'));
+    const save = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('version conflict'));
     const result = await copyBudgetLimits(items, [], new Set(['a', 'b', 'c']), false, save);
     expect(save).toHaveBeenCalledTimes(2);
     expect(result).toMatchObject({ copied: 1, remaining: 1, error: 'version conflict' });

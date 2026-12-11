@@ -1,6 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Bell, CalendarDays, Download, Menu, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import {
+  Bell,
+  CalendarDays,
+  Download,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+} from 'lucide-react';
 import type { Page, Transaction } from './types';
 import { useWorkspace } from './store/WorkspaceProvider';
 import { MONTHS } from './lib/dates';
@@ -36,43 +47,69 @@ export default function App() {
   const [route, setRoute] = useState(currentRoute);
   const requestedPage = useRef<Page | null>(isWorkspacePage(route) ? route : null);
 
+  // Keep the route in sync with browser navigation and legacy hash links.
   useEffect(() => {
     const handleRoute = () => {
       const next = currentRoute();
-      normalizeLegacyHash(window.location, window.history, (value) => isWorkspacePage(value) || value === 'login' || value === 'register');
+      normalizeLegacyHash(
+        window.location,
+        window.history,
+        (value) => isWorkspacePage(value) || value === 'login' || value === 'register',
+      );
       setRoute(next);
     };
     window.addEventListener('popstate', handleRoute);
     window.addEventListener('hashchange', handleRoute);
     handleRoute();
-    return () => { window.removeEventListener('popstate', handleRoute); window.removeEventListener('hashchange', handleRoute); };
+    return () => {
+      window.removeEventListener('popstate', handleRoute);
+      window.removeEventListener('hashchange', handleRoute);
+    };
   }, []);
 
+  // Redirect protected routes after the session has been restored.
   useLayoutEffect(() => {
     if (restoringSession || sessionError) return;
     const next = signedIn
-      ? route === '' ? '' : isWorkspacePage(route) ? route : requestedPage.current ?? 'overview'
-      : route === '' || route === 'register' || route === 'login' ? route : 'login';
+      ? route === ''
+        ? ''
+        : isWorkspacePage(route)
+          ? route
+          : (requestedPage.current ?? 'overview')
+      : route === '' || route === 'register' || route === 'login'
+        ? route
+        : 'login';
 
     if (signedIn) requestedPage.current = null;
     if (window.location.pathname !== routePath(next) || window.location.hash.startsWith('#/')) {
-      window.history.replaceState(window.history.state, '', `${routePath(next)}${window.location.search}`);
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${routePath(next)}${window.location.search}`,
+      );
     }
     if (next !== route) setRoute(next);
   }, [route, signedIn, restoringSession, sessionError]);
 
-  function navigate(next: Page | AuthRoute, replace = false) {
-    if (next === route) return;
-    if (replace) window.history.replaceState(window.history.state, '', routePath(next));
-    else window.history.pushState(window.history.state, '', routePath(next));
-    setRoute(next);
-  }
-
+  // Handle local links without reloading the workspace.
   useEffect(() => {
     function handleLink(event: MouseEvent) {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
       const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
-      if (!(anchor instanceof HTMLAnchorElement) || anchor.hasAttribute('download') || (anchor.target && anchor.target !== '_self')) return;
+      if (
+        !(anchor instanceof HTMLAnchorElement) ||
+        anchor.hasAttribute('download') ||
+        (anchor.target && anchor.target !== '_self')
+      )
+        return;
       const url = new URL(anchor.href, window.location.href);
       if (url.origin !== window.location.origin || url.search || url.hash) return;
       const next = routeFromLocation(url);
@@ -84,19 +121,37 @@ export default function App() {
     return () => document.removeEventListener('click', handleLink);
   }, [route]);
 
-  if (restoringSession || sessionError) {
-    return <main className="session-status" aria-busy={restoringSession}>
-      {restoringSession ? <p role="status">Opening Spendora…</p> : <>
-        <p role="alert">{sessionError}</p>
-        <button type="button" className="button button-primary" onClick={retrySession}>Try again</button>
-      </>}
-    </main>;
+  function navigate(next: Page | AuthRoute, replace = false) {
+    if (next === route) return;
+    if (replace) window.history.replaceState(window.history.state, '', routePath(next));
+    else window.history.pushState(window.history.state, '', routePath(next));
+    setRoute(next);
   }
 
-  return route === ''
-    ? <LandingPage signedIn={signedIn} onNavigate={navigate} />
-    : signedIn ? <Workspace page={isWorkspacePage(route) ? route : 'overview'} onNavigate={navigate} />
-    : <LoginPage registering={route === 'register'} onRouteChange={navigate} />;
+  if (restoringSession || sessionError) {
+    return (
+      <main className="session-status" aria-busy={restoringSession}>
+        {restoringSession ? (
+          <p role="status">Opening Spendora…</p>
+        ) : (
+          <>
+            <p role="alert">{sessionError}</p>
+            <button type="button" className="button button-primary" onClick={retrySession}>
+              Try again
+            </button>
+          </>
+        )}
+      </main>
+    );
+  }
+
+  return route === '' ? (
+    <LandingPage signedIn={signedIn} onNavigate={navigate} />
+  ) : signedIn ? (
+    <Workspace page={isWorkspacePage(route) ? route : 'overview'} onNavigate={navigate} />
+  ) : (
+    <LoginPage registering={route === 'register'} onRouteChange={navigate} />
+  );
 }
 
 function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) => void }) {
@@ -106,49 +161,278 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
   const [help, setHelp] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const pending = data.transactions.filter((item) => item.reviewStatus === 'needs_review').length;
-  const years = [...new Set([month.slice(0, 4), String(new Date().getFullYear()), ...data.transactions.map((item) => item.date.slice(0, 4))])].sort();
 
-  useLayoutEffect(() => { document.title = `${PAGE_TITLES[page]} · Spendora`; window.scrollTo({ top: 0, behavior: 'instant' }); }, [page]);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const pending = data.transactions.filter((item) => item.reviewStatus === 'needs_review').length;
+  const years = [
+    ...new Set([
+      month.slice(0, 4),
+      String(new Date().getFullYear()),
+      ...data.transactions.map((item) => item.date.slice(0, 4)),
+    ]),
+  ].sort();
+
+  // Reset the title and scroll position when the workspace page changes.
+  useLayoutEffect(() => {
+    document.title = `${PAGE_TITLES[page]} · Spendora`;
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [page]);
+
+  // Global shortcuts are ignored while the user is typing or a dialog is open.
   useEffect(() => {
     function handle(event: KeyboardEvent) {
       if (document.querySelector('dialog[open]')) return;
       const target = event.target as HTMLElement;
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return;
-      if (event.key === '/' || (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); searchRef.current?.focus(); }
-      if (event.key.toLowerCase() === 'n' && !event.metaKey && !event.ctrlKey) { event.preventDefault(); setExpense({}); }
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)
+        return;
+      if (
+        event.key === '/' ||
+        ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')
+      ) {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (event.key.toLowerCase() === 'n' && !event.metaKey && !event.ctrlKey) {
+        event.preventDefault();
+        setExpense({});
+      }
     }
-    window.addEventListener('keydown', handle); return () => window.removeEventListener('keydown', handle);
+    window.addEventListener('keydown', handle);
+    return () => window.removeEventListener('keydown', handle);
   }, []);
 
-  function navigate(next: Page) { onNavigate(next); setMobileNav(false); }
-  function searchSubmit(event: FormEvent) { event.preventDefault(); navigate('transactions'); }
-  function exportMonth() { const transactions = monthTransactions(data.transactions, month); exportTransactions(transactions, data.categories, month); notify('Your export is ready', `${transactions.length} transactions exported as CSV.`); }
-  async function refreshWorkspace() { try { await refresh(); } catch (error) { notify('Could not refresh your workspace', (error as Error).message, 'error'); } }
+  function navigate(next: Page) {
+    onNavigate(next);
+    setMobileNav(false);
+  }
 
-  const sidebarProps = { page, navigate, onHelp: () => { setMobileNav(false); setHelp(true); } };
-  return <><a href="#main-content" className="skip-link" onClick={(event) => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a><aside id="desktop-navigation" className={sidebarOpen ? "desktop-sidebar" : "desktop-sidebar is-closed"} inert={!sidebarOpen}><Sidebar {...sidebarProps} /></aside>
-  <div className={sidebarOpen ? 'workspace-shell' : 'workspace-shell sidebar-closed'}>
-  <header className="topbar"><div className="breadcrumb">
-    <button
-      type="button"
-      className="icon-button desktop-menu-button"
-      aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
-      aria-expanded={sidebarOpen}
-      aria-controls="desktop-navigation"
-      onClick={() => setSidebarOpen((open) => !open)}
-    >
-      {sidebarOpen ? <PanelLeftClose size={21} /> : <PanelLeftOpen size={21} />}
-    </button>
-    <button type="button" className="icon-button mobile-menu-button" aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={mobileNav} onClick={() => setMobileNav(true)}><Menu size={21} /></button><span>Workspace</span><span className="breadcrumb-separator">/</span><strong>{PAGE_TITLES[page]}</strong></div><form className="global-search" onSubmit={searchSubmit}><Search size={17} /><input ref={searchRef} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search transactions…" aria-label="Search all transactions in the selected month" /><kbd>/</kbd></form><div className="topbar-actions"><button className="icon-button notification-button" aria-label={`Open review inbox, ${pending} pending transactions`} onClick={() => navigate('review')}><Bell size={19} />{pending > 0 && <span />}</button><button className="topbar-avatar" onClick={() => navigate('settings')} aria-label="Open profile settings">{Array.from(data.profile.name || 'Your workspace')[0].toUpperCase()}</button></div></header><div className="workspace-toolbar"><div className="workspace-heading"><span className="workspace-mini-logo"><ShieldCheck size={16} /></span><span>Your personal money space</span></div><div className="toolbar-actions"><div className="period-control"><CalendarDays size={16} /><select aria-label="Selected month" value={month.slice(5, 7)} disabled={busy} onChange={(event) => setMonth(`${month.slice(0, 4)}-${event.target.value}`)}>{MONTHS.map((name, index) => <option key={name} value={String(index + 1).padStart(2, '0')}>{name}</option>)}</select><select aria-label="Selected year" value={month.slice(0, 4)} disabled={busy} onChange={(event) => setMonth(`${event.target.value}-${month.slice(5, 7)}`)}>{years.map((year) => <option key={year}>{year}</option>)}</select></div><button className="icon-button bordered refresh-button" onClick={refreshWorkspace} disabled={busy} aria-label="Refresh workspace"><RefreshCw size={17} className={busy ? 'spin' : ''} /></button><button className="button button-secondary toolbar-export" onClick={exportMonth}><Download size={16} /><span>Export</span></button><button className="button button-primary" onClick={() => setExpense({})}><Plus size={18} /><span>Add expense</span></button></div></div><main id="main-content" tabIndex={-1} aria-busy={busy}>
-    {page === 'overview' && <OverviewPage navigate={navigate} onEdit={(existing) => setExpense({ existing })} />}
-    {page === 'transactions' && <TransactionsPage onEdit={(existing) => setExpense({ existing })} search={search} setSearch={setSearch} />}
-    {page === 'analytics' && <AnalyticsPage />}
-    {page === 'budgets' && <BudgetsPage />}
-    {page === 'loans' && <LoansPage />}
-    {page === 'review' && <ReviewPage />}
-    {page === 'connections' && <ConnectionsPage />}
-    {page === 'settings' && <SettingsPage />}
-  </main><footer className="app-footer"><span>spendora<span className="brand-dot">.</span><span>A little more clarity.</span></span><span>Your connected workspace<i />All amounts in INR</span></footer></div><Toasts />{expense && <ExpenseModal existing={expense.existing} onClose={() => setExpense(null)} />}<Modal title="Your workspace" open={mobileNav} onClose={() => setMobileNav(false)} className="navigation-drawer"><Sidebar {...sidebarProps} /></Modal>{help && <Modal title="A little help getting around" description="Spend less time organising and more time living." onClose={() => setHelp(false)}><div className="help-content"><h3>Capture, then add context</h3><p>New transaction messages can land in the review inbox. Confirm a category now, or choose Later to keep it for another visit.</p><h3>Your workbook, with room to grow</h3><p>Analytics contains spending trends, category breakdowns, and transaction frequency. Budgets includes the setup and actual-versus-budget views. Loans keeps the IOUs together.</p><div className="keyboard-row"><span>Add an expense</span><kbd>N</kbd></div><div className="keyboard-row"><span>Find a transaction</span><kbd>/</kbd></div><div className="keyboard-row"><span>Close a dialog</span><kbd>Esc</kbd></div></div></Modal>}</>;
+  function searchSubmit(event: FormEvent) {
+    event.preventDefault();
+    navigate('transactions');
+  }
+
+  function exportMonth() {
+    const transactions = monthTransactions(data.transactions, month);
+    exportTransactions(transactions, data.categories, month);
+    notify('Your export is ready', `${transactions.length} transactions exported as CSV.`);
+  }
+
+  async function refreshWorkspace() {
+    try {
+      await refresh();
+    } catch (error) {
+      notify('Could not refresh your workspace', (error as Error).message, 'error');
+    }
+  }
+
+  const sidebarProps = {
+    page,
+    navigate,
+    onHelp: () => {
+      setMobileNav(false);
+      setHelp(true);
+    },
+  };
+  return (
+    <>
+      <a
+        href="#main-content"
+        className="skip-link"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById('main-content')?.focus();
+        }}
+      >
+        Skip to content
+      </a>
+      <aside
+        id="desktop-navigation"
+        className={sidebarOpen ? 'desktop-sidebar' : 'desktop-sidebar is-closed'}
+        inert={!sidebarOpen}
+      >
+        <Sidebar {...sidebarProps} />
+      </aside>
+      <div className={sidebarOpen ? 'workspace-shell' : 'workspace-shell sidebar-closed'}>
+        <header className="topbar">
+          <div className="breadcrumb">
+            <button
+              type="button"
+              className="icon-button desktop-menu-button"
+              aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
+              aria-expanded={sidebarOpen}
+              aria-controls="desktop-navigation"
+              onClick={() => setSidebarOpen((open) => !open)}
+            >
+              {sidebarOpen ? <PanelLeftClose size={21} /> : <PanelLeftOpen size={21} />}
+            </button>
+            <button
+              type="button"
+              className="icon-button mobile-menu-button"
+              aria-label="Open navigation"
+              aria-haspopup="dialog"
+              aria-expanded={mobileNav}
+              onClick={() => setMobileNav(true)}
+            >
+              <Menu size={21} />
+            </button>
+            <span>Workspace</span>
+            <span className="breadcrumb-separator">/</span>
+            <strong>{PAGE_TITLES[page]}</strong>
+          </div>
+          <form className="global-search" onSubmit={searchSubmit}>
+            <Search size={17} />
+            <input
+              ref={searchRef}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search transactions…"
+              aria-label="Search all transactions in the selected month"
+            />
+            <kbd>/</kbd>
+          </form>
+          <div className="topbar-actions">
+            <button
+              className="icon-button notification-button"
+              aria-label={`Open review inbox, ${pending} pending transactions`}
+              onClick={() => navigate('review')}
+            >
+              <Bell size={19} />
+              {pending > 0 && <span />}
+            </button>
+            <button
+              className="topbar-avatar"
+              onClick={() => navigate('settings')}
+              aria-label="Open profile settings"
+            >
+              {Array.from(data.profile.name || 'Your workspace')[0].toUpperCase()}
+            </button>
+          </div>
+        </header>
+        <div className="workspace-toolbar">
+          <div className="workspace-heading">
+            <span className="workspace-mini-logo">
+              <ShieldCheck size={16} />
+            </span>
+            <span>Your personal money space</span>
+          </div>
+          <div className="toolbar-actions">
+            <div className="period-control">
+              <CalendarDays size={16} />
+              <select
+                aria-label="Selected month"
+                value={month.slice(5, 7)}
+                disabled={busy}
+                onChange={(event) => setMonth(`${month.slice(0, 4)}-${event.target.value}`)}
+              >
+                {MONTHS.map((name, index) => (
+                  <option key={name} value={String(index + 1).padStart(2, '0')}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Selected year"
+                value={month.slice(0, 4)}
+                disabled={busy}
+                onChange={(event) => setMonth(`${event.target.value}-${month.slice(5, 7)}`)}
+              >
+                {years.map((year) => (
+                  <option key={year}>{year}</option>
+                ))}
+              </select>
+            </div>
+            <button
+              className="icon-button bordered refresh-button"
+              onClick={refreshWorkspace}
+              disabled={busy}
+              aria-label="Refresh workspace"
+            >
+              <RefreshCw size={17} className={busy ? 'spin' : ''} />
+            </button>
+            <button className="button button-secondary toolbar-export" onClick={exportMonth}>
+              <Download size={16} />
+              <span>Export</span>
+            </button>
+            <button className="button button-primary" onClick={() => setExpense({})}>
+              <Plus size={18} />
+              <span>Add expense</span>
+            </button>
+          </div>
+        </div>
+        <main id="main-content" tabIndex={-1} aria-busy={busy}>
+          {page === 'overview' && (
+            <OverviewPage navigate={navigate} onEdit={(existing) => setExpense({ existing })} />
+          )}
+          {page === 'transactions' && (
+            <TransactionsPage
+              onEdit={(existing) => setExpense({ existing })}
+              search={search}
+              setSearch={setSearch}
+            />
+          )}
+          {page === 'analytics' && <AnalyticsPage />}
+          {page === 'budgets' && <BudgetsPage />}
+          {page === 'loans' && <LoansPage />}
+          {page === 'review' && <ReviewPage />}
+          {page === 'connections' && <ConnectionsPage />}
+          {page === 'settings' && <SettingsPage />}
+        </main>
+        <footer className="app-footer">
+          <span>
+            spendora<span className="brand-dot">.</span>
+            <span>A little more clarity.</span>
+          </span>
+          <span>
+            Your connected workspace
+            <i />
+            All amounts in INR
+          </span>
+        </footer>
+      </div>
+      <Toasts />
+      {expense && <ExpenseModal existing={expense.existing} onClose={() => setExpense(null)} />}
+      <Modal
+        title="Your workspace"
+        open={mobileNav}
+        onClose={() => setMobileNav(false)}
+        className="navigation-drawer"
+      >
+        <Sidebar {...sidebarProps} />
+      </Modal>
+      {help && (
+        <Modal
+          title="A little help getting around"
+          description="Spend less time organising and more time living."
+          onClose={() => setHelp(false)}
+        >
+          <div className="help-content">
+            <h3>Capture, then add context</h3>
+            <p>
+              New transaction messages can land in the review inbox. Confirm a category now, or
+              choose Later to keep it for another visit.
+            </p>
+            <h3>Your workbook, with room to grow</h3>
+            <p>
+              Analytics contains spending trends, category breakdowns, and transaction frequency.
+              Budgets includes the setup and actual-versus-budget views. Loans keeps the IOUs
+              together.
+            </p>
+            <div className="keyboard-row">
+              <span>Add an expense</span>
+              <kbd>N</kbd>
+            </div>
+            <div className="keyboard-row">
+              <span>Find a transaction</span>
+              <kbd>/</kbd>
+            </div>
+            <div className="keyboard-row">
+              <span>Close a dialog</span>
+              <kbd>Esc</kbd>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
 }

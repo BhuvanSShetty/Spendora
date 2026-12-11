@@ -1,0 +1,132 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { LogOut, Pencil } from 'lucide-react';
+import { useWorkspace } from '../../store/WorkspaceProvider';
+import { Badge, CardHeading, Modal } from '../ui/Shared';
+
+export function PersonalWorkspace() {
+  const { data, disconnect, connectedAt } = useWorkspace();
+  const [editing, setEditing] = useState(false);
+  const displayName = data.profile.name || 'Your workspace';
+
+  return (
+    <section className="card settings-card">
+      <CardHeading
+        title="Personal workspace"
+        description="Your profile and account connection."
+        action={
+          <button
+            type="button"
+            className="button button-secondary small-button"
+            onClick={() => setEditing(true)}
+          >
+            <Pencil size={15} aria-hidden="true" />
+            Edit name
+          </button>
+        }
+      />
+      <div className="settings-profile">
+        <span className="large-avatar" aria-hidden="true">
+          {Array.from(displayName)[0].toUpperCase()}
+        </span>
+        <div>
+          <h3>{displayName}</h3>
+          <p>Connected personal account</p>
+        </div>
+        <Badge tone="green">Connected</Badge>
+      </div>
+      <dl className="settings-details">
+        <div>
+          <dt>Currency</dt>
+          <dd>Indian rupee · INR</dd>
+        </div>
+        <div>
+          <dt>Timezone</dt>
+          <dd>{data.profile.timezone}</dd>
+        </div>
+        <div>
+          <dt>Capture access</dt>
+          <dd>{data.profile.captureEnabled ? 'Enabled' : 'Not enabled'}</dd>
+        </div>
+        <div>
+          <dt>Last refresh</dt>
+          <dd>{connectedAt ? new Date(connectedAt).toLocaleString('en-IN') : '—'}</dd>
+        </div>
+      </dl>
+      <button type="button" className="button button-secondary" onClick={disconnect}>
+        <LogOut size={16} />
+        Sign out
+      </button>
+      {editing && (
+        <DisplayNameEditor initialName={data.profile.name} onClose={() => setEditing(false)} />
+      )}
+    </section>
+  );
+}
+
+function DisplayNameEditor({ initialName, onClose }: { initialName: string; onClose: () => void }) {
+  const { setDisplayName } = useWorkspace();
+  const [name, setName] = useState(initialName);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    const trimmed = name.trim();
+    if (!trimmed || Array.from(trimmed).length > 80) {
+      setError('Enter a display name between 1 and 80 characters.');
+      return;
+    }
+
+    setError('');
+    setSaving(true);
+    try {
+      await setDisplayName(trimmed);
+      onClose();
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="Edit display name"
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+    >
+      <form className="form-stack" onSubmit={submit} aria-busy={saving}>
+        <label>
+          Display name
+          <input
+            autoComplete="nickname"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            required
+          />
+        </label>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={onClose}
+            disabled={saving}
+          >
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary" disabled={saving}>
+            {saving ? 'Saving…' : 'Save name'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

@@ -17,70 +17,208 @@ const categoryColors = [
   { name: 'Lime', value: '#b9d589' },
 ];
 
-type Editor = { kind: 'category'; category?: Category; mode?: 'name' | 'color' } | { kind: 'account' };
+type Editor =
+  | { kind: 'category'; category?: Category; mode?: 'name' | 'color' }
+  | { kind: 'account' };
 
 export function WorkspaceLists({ section }: { section: 'categories' | 'accounts' }) {
-  const { data, createCategory, deleteCategory, renameCategory, setCategoryColor, createAccount } = useWorkspace();
+  const { data, createCategory, deleteCategory, renameCategory, setCategoryColor, createAccount } =
+    useWorkspace();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [deleting, setDeleting] = useState<Category | null>(null);
   const usedColors = new Set(data.categories.map((category) => category.color.toLowerCase()));
-  const nextColor = (categoryColors.find((color) => !usedColors.has(color.value)) ??
-    categoryColors[data.categories.length % categoryColors.length]).value;
+  const nextColor = (
+    categoryColors.find((color) => !usedColors.has(color.value)) ??
+    categoryColors[data.categories.length % categoryColors.length]
+  ).value;
 
-  return <>
-    {section === 'categories' && <section className="card settings-card">
-      <CardHeading title="Your categories" description="Organise expenses and income in a way that works for you." action={<button className="icon-button" aria-label="Add category" onClick={() => setEditor({ kind: 'category' })}><Plus size={19} /></button>} />
-      <div className="workspace-list">
-        {data.categories.map((category) => <div className="workspace-category-row" key={category.id}>
-          <CategoryIcon category={category} small />
-          <strong>{category.name}</strong>
-          <Badge>{category.kind === 'expense' ? 'Expense' : 'Income'}</Badge>
-          <div className="workspace-category-actions">
-            <button type="button" className="icon-button" aria-label={`Edit name for ${category.name}`}
-              onClick={() => setEditor({ kind: 'category', category, mode: 'name' })}><Pencil size={16} /></button>
-            <button type="button" className="icon-button" aria-label={`Change colour for ${category.name}`}
-              onClick={() => setEditor({ kind: 'category', category, mode: 'color' })}><Palette size={16} /></button>
-            <button type="button" className="icon-button" aria-label={`Delete ${category.name} category`}
-              onClick={() => setDeleting(category)}><Trash2 size={16} /></button>
+  return (
+    <>
+      {section === 'categories' && (
+        <section className="card settings-card">
+          <CardHeading
+            title="Your categories"
+            description="Organise expenses and income in a way that works for you."
+            action={
+              <button
+                className="icon-button"
+                aria-label="Add category"
+                onClick={() => setEditor({ kind: 'category' })}
+              >
+                <Plus size={19} />
+              </button>
+            }
+          />
+          <div className="workspace-list">
+            {data.categories.map((category) => (
+              <div className="workspace-category-row" key={category.id}>
+                <CategoryIcon category={category} small />
+                <strong>{category.name}</strong>
+                <Badge>{category.kind === 'expense' ? 'Expense' : 'Income'}</Badge>
+                <div className="workspace-category-actions">
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`Edit name for ${category.name}`}
+                    onClick={() => setEditor({ kind: 'category', category, mode: 'name' })}
+                  >
+                    <Pencil size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`Change colour for ${category.name}`}
+                    onClick={() => setEditor({ kind: 'category', category, mode: 'color' })}
+                  >
+                    <Palette size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`Delete ${category.name} category`}
+                    onClick={() => setDeleting(category)}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {!data.categories.length && (
+              <p className="form-note">Add a category to organise your transactions.</p>
+            )}
           </div>
-        </div>)}
-        {!data.categories.length && <p className="form-note">Add a category to organise your transactions.</p>}
-      </div>
-    </section>}
-    {section === 'accounts' && <section className="card settings-card">
-      <CardHeading title="Your accounts" description="Track where you spend without storing full account numbers." action={<button className="button button-secondary small-button" onClick={() => setEditor({ kind: 'account' })}><Plus size={16} />Add account</button>} />
-      <div className="workspace-list">
-        {data.accounts.map((account) => <div key={account.id}><Landmark size={19} /><span><strong>{account.name}</strong><small>{account.kind.replace('_', ' ')}{account.maskedReference ? ` · ${account.maskedReference}` : ''}</small></span></div>)}
-        {!data.accounts.length && <p className="form-note">Add a bank, card, or cash account. You can also record expenses without an account.</p>}
-      </div>
-      <p className="form-note">These are labels for organising records. No bank connection is created.</p>
-    </section>}
-    {deleting && <DeleteCategoryDialog category={deleting} onDelete={deleteCategory} onClose={() => setDeleting(null)} />}
-    {editor && <ListEditor editor={editor} defaultColor={nextColor} onClose={() => setEditor(null)}
-      onCategory={createCategory} onRename={renameCategory} onColor={setCategoryColor} onAccount={createAccount} />}
-  </>;
+        </section>
+      )}
+      {section === 'accounts' && (
+        <section className="card settings-card">
+          <CardHeading
+            title="Your accounts"
+            description="Track where you spend without storing full account numbers."
+            action={
+              <button
+                className="button button-secondary small-button"
+                onClick={() => setEditor({ kind: 'account' })}
+              >
+                <Plus size={16} />
+                Add account
+              </button>
+            }
+          />
+          <div className="workspace-list">
+            {data.accounts.map((account) => (
+              <div key={account.id}>
+                <Landmark size={19} />
+                <span>
+                  <strong>{account.name}</strong>
+                  <small>
+                    {account.kind.replace('_', ' ')}
+                    {account.maskedReference ? ` · ${account.maskedReference}` : ''}
+                  </small>
+                </span>
+              </div>
+            ))}
+            {!data.accounts.length && (
+              <p className="form-note">
+                Add a bank, card, or cash account. You can also record expenses without an account.
+              </p>
+            )}
+          </div>
+          <p className="form-note">
+            These are labels for organising records. No bank connection is created.
+          </p>
+        </section>
+      )}
+      {deleting && (
+        <DeleteCategoryDialog
+          category={deleting}
+          onDelete={deleteCategory}
+          onClose={() => setDeleting(null)}
+        />
+      )}
+      {editor && (
+        <ListEditor
+          editor={editor}
+          defaultColor={nextColor}
+          onClose={() => setEditor(null)}
+          onCategory={createCategory}
+          onRename={renameCategory}
+          onColor={setCategoryColor}
+          onAccount={createAccount}
+        />
+      )}
+    </>
+  );
 }
 
-function DeleteCategoryDialog({ category, onDelete, onClose }: { category: Category; onDelete: (id: string) => Promise<void>; onClose: () => void }) {
+function DeleteCategoryDialog({
+  category,
+  onDelete,
+  onClose,
+}: {
+  category: Category;
+  onDelete: (id: string) => Promise<void>;
+  onClose: () => void;
+}) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   async function remove() {
     if (saving) return;
-    setSaving(true); setError('');
-    try { await onDelete(category.id); onClose(); }
-    catch (caught) { setError((caught as Error).message); }
-    finally { setSaving(false); }
+    setSaving(true);
+    setError('');
+    try {
+      await onDelete(category.id);
+      onClose();
+    } catch (caught) {
+      setError((caught as Error).message);
+    } finally {
+      setSaving(false);
+    }
   }
-  return <Modal title={`Delete ${category.name}?`} description="This cannot be undone." onClose={() => { if (!saving) onClose(); }}>
-    <div className="form-stack">
-      <p className="category-delete-explanation">Transactions will be kept and become uncategorised. This changes category reports. All budgets for this category, across every month, will be permanently deleted.</p>
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="modal-actions"><button type="button" className="button button-secondary" disabled={saving} onClick={onClose}>Keep category</button><button type="button" className="button button-danger" disabled={saving} onClick={remove}>{saving ? 'Deleting…' : 'Delete category'}</button></div>
-    </div>
-  </Modal>;
+  return (
+    <Modal
+      title={`Delete ${category.name}?`}
+      description="This cannot be undone."
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+    >
+      <div className="form-stack">
+        <p className="category-delete-explanation">
+          Transactions will be kept and become uncategorised. This changes category reports. All
+          budgets for this category, across every month, will be permanently deleted.
+        </p>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
+            Keep category
+          </button>
+          <button type="button" className="button button-danger" disabled={saving} onClick={remove}>
+            {saving ? 'Deleting…' : 'Delete category'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
 }
 
-function ListEditor({ editor, defaultColor, onClose, onCategory, onRename, onColor, onAccount }: {
+function ListEditor({
+  editor,
+  defaultColor,
+  onClose,
+  onCategory,
+  onRename,
+  onColor,
+  onAccount,
+}: {
   editor: Editor;
   defaultColor: string;
   onClose: () => void;
@@ -95,49 +233,161 @@ function ListEditor({ editor, defaultColor, onClose, onCategory, onRename, onCol
   const editingColor = kind === 'category' && !!existing && editor.mode === 'color';
   const [name, setName] = useState(existing?.name ?? '');
   const [type, setType] = useState(kind === 'category' ? 'expense' : 'bank');
-  const [color, setColor] = useState(existing ? safeColor(existing.color).toLowerCase() : defaultColor);
+  const [color, setColor] = useState(
+    existing ? safeColor(existing.color).toLowerCase() : defaultColor,
+  );
   const [reference, setReference] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   async function submit(event: FormEvent) {
-    event.preventDefault(); setError('');
-    if ((!existing || editingName) && !name.trim()) { setError('Enter a name.'); return; }
+    event.preventDefault();
+    setError('');
+    if ((!existing || editingName) && !name.trim()) {
+      setError('Enter a name.');
+      return;
+    }
     setSaving(true);
     try {
       if (editingName && existing) await onRename(existing.id, name.trim());
       else if (editingColor && existing) await onColor(existing.id, color);
-      else if (kind === 'category') await onCategory({ name: name.trim(), kind: type as Category['kind'], color });
-      else await onAccount({ name: name.trim(), kind: type as Account['kind'], maskedReference: reference.trim() });
+      else if (kind === 'category')
+        await onCategory({ name: name.trim(), kind: type as Category['kind'], color });
+      else
+        await onAccount({
+          name: name.trim(),
+          kind: type as Account['kind'],
+          maskedReference: reference.trim(),
+        });
       onClose();
-    } catch (error) { setError((error as Error).message); }
-    finally { setSaving(false); }
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
   }
-  return <Modal title={editingName ? 'Edit category name' : existing ? `Colour for ${existing.name}` : kind === 'category' ? 'Add a category' : 'Add an account'} onClose={() => { if (!saving) onClose(); }}>
-    <form className="form-stack" onSubmit={submit}>
-      {(!existing || editingName) && <label>Name<input required maxLength={kind === 'category' ? 80 : 100} value={name} onChange={(event) => setName(event.target.value)} placeholder={kind === 'category' ? 'e.g. Food' : 'e.g. Everyday bank'} /></label>}
-      {!existing && <>
-      <label>Type<select value={type} onChange={(event) => setType(event.target.value)}>{kind === 'category' ? <><option value="expense">Expense</option><option value="income">Income</option></> : <><option value="bank">Bank</option><option value="credit_card">Credit card</option><option value="cash">Cash</option><option value="unknown">Other</option></>}</select></label></>}
-      {kind === 'category' && (!existing || editingColor) ? <CategoryColorPicker value={color} onChange={setColor} /> : kind === 'account' ? <label>Masked reference · optional<input maxLength={32} placeholder="e.g. •• 4821" value={reference} onChange={(event) => setReference(event.target.value)} /></label> : null}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="modal-actions"><button type="button" className="button button-secondary" disabled={saving} onClick={onClose}>Cancel</button><button className="button button-primary" disabled={saving}>{saving ? 'Saving…' : editingName ? 'Save name' : existing ? 'Save colour' : `Add ${kind}`}</button></div>
-    </form>
-  </Modal>;
+  return (
+    <Modal
+      title={
+        editingName
+          ? 'Edit category name'
+          : existing
+            ? `Colour for ${existing.name}`
+            : kind === 'category'
+              ? 'Add a category'
+              : 'Add an account'
+      }
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+    >
+      <form className="form-stack" onSubmit={submit}>
+        {(!existing || editingName) && (
+          <label>
+            Name
+            <input
+              required
+              maxLength={kind === 'category' ? 80 : 100}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={kind === 'category' ? 'e.g. Food' : 'e.g. Everyday bank'}
+            />
+          </label>
+        )}
+        {!existing && (
+          <>
+            <label>
+              Type
+              <select value={type} onChange={(event) => setType(event.target.value)}>
+                {kind === 'category' ? (
+                  <>
+                    <option value="expense">Expense</option>
+                    <option value="income">Income</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="bank">Bank</option>
+                    <option value="credit_card">Credit card</option>
+                    <option value="cash">Cash</option>
+                    <option value="unknown">Other</option>
+                  </>
+                )}
+              </select>
+            </label>
+          </>
+        )}
+        {kind === 'category' && (!existing || editingColor) ? (
+          <CategoryColorPicker value={color} onChange={setColor} />
+        ) : kind === 'account' ? (
+          <label>
+            Masked reference · optional
+            <input
+              maxLength={32}
+              placeholder="e.g. •• 4821"
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+            />
+          </label>
+        ) : null}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button className="button button-primary" disabled={saving}>
+            {saving
+              ? 'Saving…'
+              : editingName
+                ? 'Save name'
+                : existing
+                  ? 'Save colour'
+                  : `Add ${kind}`}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
 }
 
-function CategoryColorPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return <fieldset className="category-colors">
-    <legend>Category colour</legend>
-    <div className="category-swatch-list">
-      {categoryColors.map((color) => <label key={color.value} title={color.name}>
-        <input className="sr-only" type="radio" name="category-color" aria-label={color.name}
-          checked={value === color.value} onChange={() => onChange(color.value)} />
-        <span aria-hidden="true" style={{ backgroundColor: color.value }}>
-          {value === color.value && <Check size={16} strokeWidth={2.4} />}
-        </span>
-      </label>)}
-    </div>
-    <label className="category-custom-color">Custom colour
-      <input type="color" value={value} onChange={(event) => onChange(event.target.value)} />
-    </label>
-  </fieldset>;
+function CategoryColorPicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <fieldset className="category-colors">
+      <legend>Category colour</legend>
+      <div className="category-swatch-list">
+        {categoryColors.map((color) => (
+          <label key={color.value} title={color.name}>
+            <input
+              className="sr-only"
+              type="radio"
+              name="category-color"
+              aria-label={color.name}
+              checked={value === color.value}
+              onChange={() => onChange(color.value)}
+            />
+            <span aria-hidden="true" style={{ backgroundColor: color.value }}>
+              {value === color.value && <Check size={16} strokeWidth={2.4} />}
+            </span>
+          </label>
+        ))}
+      </div>
+      <label className="category-custom-color">
+        Custom colour
+        <input type="color" value={value} onChange={(event) => onChange(event.target.value)} />
+      </label>
+    </fieldset>
+  );
 }

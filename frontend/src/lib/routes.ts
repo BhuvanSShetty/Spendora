@@ -16,5 +16,6 @@ export function normalizeLegacyHash(
 ): void {
   if (!location.hash.startsWith('#/')) return;
   const route = routeFromLocation(location);
-  if (isKnownRoute(route)) history.replaceState(history.state, '', `${routePath(route)}${location.search}`);
+  if (isKnownRoute(route))
+    history.replaceState(history.state, '', `${routePath(route)}${location.search}`);
 }

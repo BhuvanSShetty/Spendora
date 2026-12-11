@@ -11,10 +11,12 @@ export function formatMoney(value: Money, decimals = false): string {
 
 export function parseMoney(text: string): number {
   const clean = text.trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(clean)) throw new Error('Enter an amount with up to two decimal places.');
+  if (!/^\d+(\.\d{1,2})?$/.test(clean))
+    throw new Error('Enter an amount with up to two decimal places.');
   const [whole, fraction = ''] = clean.split('.');
   const amount = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
-  if (amount <= 0n || amount > 1_000_000_000_000n) throw new Error('Enter an amount between ₹0.01 and ₹10,00,00,00,000.');
+  if (amount <= 0n || amount > 1_000_000_000_000n)
+    throw new Error('Enter an amount between ₹0.01 and ₹10,00,00,00,000.');
   return Number(amount);
 }
 

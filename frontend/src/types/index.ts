@@ -1,4 +1,12 @@
-export type Page = 'overview' | 'transactions' | 'analytics' | 'budgets' | 'loans' | 'review' | 'connections' | 'settings';
+export type Page =
+  | 'overview'
+  | 'transactions'
+  | 'analytics'
+  | 'budgets'
+  | 'loans'
+  | 'review'
+  | 'connections'
+  | 'settings';
 export type TransactionKind = 'expense' | 'income' | 'refund' | 'transfer';
 export type ReviewStatus = 'needs_review' | 'confirmed' | 'excluded';
 

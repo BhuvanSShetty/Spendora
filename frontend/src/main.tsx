@@ -7,8 +7,25 @@ import { WorkspaceProvider } from './store/WorkspaceProvider';
 import { ApiError } from './lib/api';
 import './styles.css';
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1, refetchOnWindowFocus: false }, mutations: { retry: false } } });
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
+      refetchOnWindowFocus: false,
+    },
+    mutations: { retry: false },
+  },
+});
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><ErrorBoundary><QueryClientProvider client={queryClient}><WorkspaceProvider><App /></WorkspaceProvider></QueryClientProvider></ErrorBoundary></StrictMode>,
+  <StrictMode>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <WorkspaceProvider>
+          <App />
+        </WorkspaceProvider>
+      </QueryClientProvider>
+    </ErrorBoundary>
+  </StrictMode>,
 );

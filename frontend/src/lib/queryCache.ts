@@ -9,5 +9,5 @@ export async function updateCachedData<T>(
 ): Promise<void> {
   await client.cancelQueries({ queryKey: key, exact: true });
   if (!isCurrentSession()) return;
-  client.setQueryData<T>(key, (current) => current === undefined ? undefined : update(current));
+  client.setQueryData<T>(key, (current) => (current === undefined ? undefined : update(current)));
 }
