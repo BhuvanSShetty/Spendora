@@ -137,10 +137,14 @@ func TestReminderVerificationAndPreferences(t *testing.T) {
 		t.Fatal("preference was not saved")
 	}
 	t.Setenv("APP_PUBLIC_URL", "https://example.invalid")
+	_, err = pool.Exec(ctx, `INSERT INTO transactions(id,user_id,amount_minor,currency,kind,transaction_date,merchant,review_status) VALUES($1,$2,2500,'INR','expense',current_date,'Coffee','needs_review'),($3,$2,1000,'INR','expense',current_date,'Reviewed item','confirmed')`, domain.NewID(), user.ID, domain.NewID())
+	if err != nil {
+		t.Fatal(err)
+	}
 	var recipients []string
 	sendReminderEmail = func(_ context.Context, recipient, subject, text, html, key string) error {
 		recipients = append(recipients, recipient)
-		if recipient != "verify@example.invalid" || !strings.HasPrefix(subject, "Test:") || !strings.Contains(text, "test") || !strings.HasPrefix(key, "test/") {
+		if recipient != "verify@example.invalid" || !strings.HasPrefix(subject, "Test:") || !strings.Contains(text, "Coffee") || !strings.Contains(html, "Coffee") || strings.Contains(text, "Reviewed item") || !strings.HasPrefix(key, "test/") {
 			t.Errorf("unexpected test email")
 		}
 		return nil

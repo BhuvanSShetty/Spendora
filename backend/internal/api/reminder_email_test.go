@@ -46,8 +46,20 @@ func TestTestReminderEmailIsClearlyIdentified(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, body := range []string{text, html} {
-		if !strings.Contains(body, "test") || !strings.Contains(body, "does not check your scheduled reminder") || strings.Contains(body, "0 transactions") {
+		if !strings.Contains(strings.ToLower(body), "test") || !strings.Contains(body, "scheduled reminder") || !strings.Contains(body, "nothing waiting for review") {
 			t.Fatalf("test email is misleading: %s", body)
+		}
+	}
+}
+
+func TestTestReminderShowsReviewItems(t *testing.T) {
+	text, html, err := renderReminderEmail("Asha", []string{"Coffee — Rs.25.00 — 2026-12-10"}, 1, "https://example.com/review", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{text, html} {
+		if !strings.Contains(body, "Coffee") || !strings.Contains(body, "Rs.25.00") || !strings.Contains(body, "test") {
+			t.Fatalf("test email omitted review item: %s", body)
 		}
 	}
 }

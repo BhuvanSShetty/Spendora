@@ -34,7 +34,12 @@ func (s *Server) sendTestReminder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "mail_unavailable", "Email delivery is not configured or temporarily unavailable.")
 		return
 	}
-	text, html, err := renderReminderEmail(name, nil, 0, baseURL+"/review", true)
+	items, unresolved, err := s.reminderReviewItems(r.Context(), user)
+	if err != nil {
+		writeError(w, http.StatusServiceUnavailable, "reminder_unavailable", "Could not load your review items for the test email.")
+		return
+	}
+	text, html, err := renderReminderEmail(name, items, unresolved, baseURL+"/review", true)
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "mail_unavailable", "Could not prepare the test email.")
 		return

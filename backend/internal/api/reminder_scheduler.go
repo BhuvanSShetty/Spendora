@@ -106,28 +106,7 @@ func (s *Server) runReviewReminders(ctx context.Context) error {
 				return err
 			}
 		} else {
-			rows, e := s.store.Pool.Query(ctx, `SELECT COALESCE(NULLIF(merchant,''),'Transaction'),amount_minor,transaction_date::text FROM transactions WHERE user_id=$1 AND deleted_at IS NULL AND review_status='needs_review' AND posting_status='posted' ORDER BY transaction_date,id`, userID)
-			if e != nil {
-				return e
-			}
-			var items []string
-			for rows.Next() {
-				var merchant, date string
-				var amount int64
-				if e = rows.Scan(&merchant, &amount, &date); e != nil {
-					rows.Close()
-					return e
-				}
-				merchant = strings.ReplaceAll(strings.ReplaceAll(merchant, "\n", " "), "\r", " ")
-				items = append(items, fmt.Sprintf("%s — Rs.%d.%02d — %s", merchant, amount/100, amount%100, date))
-			}
-			e = rows.Err()
-			rows.Close()
-			if e != nil {
-				return e
-			}
-			var unresolved int
-			e = s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM capture_events WHERE user_id=$1 AND status='needs_input'`, userID).Scan(&unresolved)
+			items, unresolved, e := s.reminderReviewItems(ctx, userID)
 			if e != nil {
 				return e
 			}
@@ -172,4 +151,32 @@ func (s *Server) runReviewReminders(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// reminderReviewItems is shared by scheduled and test emails so both use the
+// same current inbox data and filtering rules.
+func (s *Server) reminderReviewItems(ctx context.Context, userID string) ([]string, int, error) {
+	rows, err := s.store.Pool.Query(ctx, `SELECT COALESCE(NULLIF(merchant,''),'Transaction'),amount_minor,transaction_date::text FROM transactions WHERE user_id=$1 AND deleted_at IS NULL AND review_status='needs_review' AND posting_status='posted' ORDER BY transaction_date,id`, userID)
+	if err != nil {
+		return nil, 0, err
+	}
+	var items []string
+	for rows.Next() {
+		var merchant, date string
+		var amount int64
+		if err = rows.Scan(&merchant, &amount, &date); err != nil {
+			rows.Close()
+			return nil, 0, err
+		}
+		merchant = strings.ReplaceAll(strings.ReplaceAll(merchant, "\n", " "), "\r", " ")
+		items = append(items, fmt.Sprintf("%s — Rs.%d.%02d — %s", merchant, amount/100, amount%100, date))
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, 0, err
+	}
+	var unresolved int
+	err = s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM capture_events WHERE user_id=$1 AND status='needs_input'`, userID).Scan(&unresolved)
+	return items, unresolved, err
 }
