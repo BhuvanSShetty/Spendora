@@ -100,6 +100,7 @@ func (s *Server) Handler() http.Handler {
 	}
 	root.Handle("POST /v1/reminders/verification", s.authenticate(http.HandlerFunc(s.sendReminderVerification)))
 	root.Handle("POST /v1/reminders/verification/confirm", s.authenticate(http.HandlerFunc(s.confirmReminderVerification)))
+	root.Handle("POST /v1/reminders/test", s.authenticate(http.HandlerFunc(s.sendTestReminder)))
 	root.Handle("GET /v1/reminders", s.authenticate(http.HandlerFunc(s.getReminderPreference)))
 	root.Handle("PUT /v1/reminders", s.authenticate(http.HandlerFunc(s.putReminderPreference)))
 	root.Handle("/v1/", s.authenticate(s.router))

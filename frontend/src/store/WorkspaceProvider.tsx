@@ -20,7 +20,7 @@ interface WorkspaceContextValue {
   data: WorkspaceData;
   density: Density;
   setDensity: (density: Density) => void;
-  reminderApi: Pick<ApiClient, 'getReminder' | 'saveReminder' | 'sendReminderVerification' | 'confirmReminderVerification'> | null;
+  reminderApi: Pick<ApiClient, 'getReminder' | 'saveReminder' | 'sendReminderVerification' | 'confirmReminderVerification' | 'sendTestReminder'> | null;
   captureApi: Pick<ApiClient, 'getCaptureMessage' | 'dismissCapture'> | null;
   loanApi: Pick<ApiClient, 'listLoans' | 'createLoan' | 'listLoanRepayments' | 'recordLoanRepayment'> | null;
   sessionId: string;

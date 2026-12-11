@@ -203,6 +203,7 @@ The Go API serves routes under `/v1`; when using the supplied frontend proxy, pr
 | `POST` | `/v1/captures/{id}/remarks`, `/v1/captures/{id}/dismiss` | Add remarks or dismiss a message needing attention |
 | `GET`, `PUT` | `/v1/reminders` | Read or update review reminder preferences |
 | `POST` | `/v1/reminders/verification`, `/v1/reminders/verification/confirm` | Send and confirm an email verification code |
+| `POST` | `/v1/reminders/test` | Send a test email to the signed-in user's verified email address; independent of the daily reminder schedule |
 
 Password session routes are available in local mode or when `AUTH_MODE=password`. Capture and Android device credentials are restricted to submission, connection tests, and remarks on captures created by that credential; an Android credential can also revoke itself. They cannot read transaction history. Creating an Android device credential requires an account access token.
 

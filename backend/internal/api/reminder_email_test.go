@@ -39,3 +39,15 @@ func TestReviewEmailFallbackAndOldPayload(t *testing.T) {
 		t.Fatal("old stored reminder changed")
 	}
 }
+
+func TestTestReminderEmailIsClearlyIdentified(t *testing.T) {
+	text, html, err := renderReminderEmail("Asha", nil, 0, "https://example.com/review", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{text, html} {
+		if !strings.Contains(body, "test") || !strings.Contains(body, "does not check your scheduled reminder") || strings.Contains(body, "0 transactions") {
+			t.Fatalf("test email is misleading: %s", body)
+		}
+	}
+}

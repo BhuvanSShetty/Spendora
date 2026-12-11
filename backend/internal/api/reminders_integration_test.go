@@ -124,6 +124,7 @@ func TestReminderVerificationAndPreferences(t *testing.T) {
 		return nil
 	}
 	input := map[string]any{"enabled": true, "time": "20:45", "timezone": "Asia/Kolkata"}
+	mustCall(t, server.URL, testToken, "POST", "/v1/reminders/test", nil, nil, 403)
 	mustCall(t, server.URL, testToken, "PUT", "/v1/reminders", input, nil, 403)
 	mustCall(t, server.URL, testToken, "POST", "/v1/reminders/verification", nil, nil, 200)
 	mustCall(t, server.URL, testToken, "POST", "/v1/reminders/verification/confirm", map[string]string{"code": "00000000"}, nil, 422)
@@ -134,5 +135,24 @@ func TestReminderVerificationAndPreferences(t *testing.T) {
 	pref := decodeResponse[reminderPreference](t, mustCall(t, server.URL, testToken, "PUT", "/v1/reminders", input, nil, 200))
 	if !pref.EmailVerified || !pref.Enabled || pref.Time != "20:45" {
 		t.Fatal("preference was not saved")
+	}
+	t.Setenv("APP_PUBLIC_URL", "https://example.invalid")
+	var recipients []string
+	sendReminderEmail = func(_ context.Context, recipient, subject, text, html, key string) error {
+		recipients = append(recipients, recipient)
+		if recipient != "verify@example.invalid" || !strings.HasPrefix(subject, "Test:") || !strings.Contains(text, "test") || !strings.HasPrefix(key, "test/") {
+			t.Errorf("unexpected test email")
+		}
+		return nil
+	}
+	// The first unverified request also consumed a slot in this minute.
+	mustCall(t, server.URL, testToken, "POST", "/v1/reminders/test", nil, nil, 200)
+	mustCall(t, server.URL, testToken, "POST", "/v1/reminders/test", nil, nil, 429)
+	if len(recipients) != 1 {
+		t.Fatalf("sent %d test emails, want 1", len(recipients))
+	}
+	var deliveries int
+	if err = pool.QueryRow(ctx, `SELECT count(*) FROM review_reminder_deliveries WHERE user_id=$1`, user.ID).Scan(&deliveries); err != nil || deliveries != 0 {
+		t.Fatalf("test changed scheduled deliveries: %d, %v", deliveries, err)
 	}
 }

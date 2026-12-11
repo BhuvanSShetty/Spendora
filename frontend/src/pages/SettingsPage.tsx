@@ -20,6 +20,13 @@ export function SettingsPage() {
 
 
 type Reminder = {enabled: boolean; time: string; timezone: string; email: string; email_verified: boolean};
+function displayReminderTime(time: string) {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!match) return time;
+  const hour = Number(match[1]);
+  return `${hour % 12 || 12}:${match[2]} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
 function ReviewReminders() {
   const { reminderApi, sessionId } = useWorkspace();
   const queryClient = useQueryClient();
@@ -30,13 +37,23 @@ function ReviewReminders() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const saved = reminder.data;
+  const reminderActive = !!saved?.enabled && saved.email_verified;
+  const hasChanges = !!pref && !!saved && (pref.enabled !== saved.enabled || pref.time !== saved.time || pref.timezone !== saved.timezone);
+  function updatePref(changes: Partial<Reminder>) { if (pref) { setPref({...pref, ...changes}); setMessage(''); } }
   async function sendCode() { if (!reminderApi || busy) return; setBusy(true); setMessage(''); try {await reminderApi.sendReminderVerification(); setMessage('Verification code sent. Check your email.');} catch(e) {setMessage((e as Error).message)} finally {setBusy(false)} }
+  async function sendTest() { if (!reminderApi || busy) return; setBusy(true); setMessage(''); try { await reminderApi.sendTestReminder(); setMessage('Test email accepted for delivery. Check your inbox and spam folder.'); } catch (e) { setMessage((e as Error).message); } finally { setBusy(false); } }
   async function verify(e: FormEvent) { e.preventDefault(); if (!reminderApi || busy) return; setBusy(true); setMessage(''); try {const saved = await reminderApi.confirmReminderVerification(code); await queryClient.cancelQueries({queryKey: reminderKey}); queryClient.setQueryData(reminderKey, saved); setPref(null); setCode(''); setMessage('Email verified. You can now enable reminders.')} catch(e) {setMessage((e as Error).message)} finally {setBusy(false)} }
   async function save(e: FormEvent) {e.preventDefault(); if (!reminderApi || !pref || busy) return; setBusy(true);setMessage('');try {const saved = await reminderApi.saveReminder({enabled:pref.enabled,time:pref.time,timezone:pref.timezone}); await queryClient.cancelQueries({queryKey: reminderKey}); queryClient.setQueryData(reminderKey, saved); setPref(null);setMessage('Reminder settings saved.')}catch(e){setMessage((e as Error).message)}finally{setBusy(false)}}
   return <section className="card settings-card reminder-card">
     <CardHeading title="Review reminders" description="Get an email when transactions still need review." />
     {!pref && <p className="reminder-loading" role="status">{message || reminder.error?.message || 'Loading reminder settings…'}</p>}
     {pref && <>
+      {saved && <div className={`reminder-summary ${reminderActive ? 'is-enabled' : ''}`}>
+        <span className="reminder-summary-icon" aria-hidden="true"><Bell size={17} /></span>
+        <div className="reminder-summary-copy"><strong>{reminderActive ? 'Daily reminder is on' : saved.enabled ? 'Email verification needed' : 'Daily reminder is off'}</strong><span>{reminderActive ? `Scheduled for ${displayReminderTime(saved.time)} · ${saved.timezone}` : saved.enabled ? 'Verify your email to receive reminders.' : 'Turn it on and save to set a time.'}</span></div>
+        <span className="reminder-summary-label">{reminderActive ? 'On' : saved.enabled ? 'Action needed' : 'Off'}</span>
+      </div>}
       <div className="reminder-recipient">
         <span className="reminder-icon" aria-hidden="true"><Mail size={18} /></span>
         <div><span>Sending to</span><strong>{pref.email || 'Your account email'}</strong></div>
@@ -53,13 +70,14 @@ function ReviewReminders() {
       <form onSubmit={save} className="form-stack reminder-form" aria-busy={busy}>
         <label className="reminder-toggle">
           <span className="reminder-toggle-copy"><Bell size={17} aria-hidden="true" /><span><strong>Daily reminders</strong><small>Email me about items waiting for review</small></span></span>
-          <input type="checkbox" role="switch" checked={pref.enabled} disabled={!pref.email_verified || busy} onChange={(e) => setPref({...pref, enabled: e.target.checked})} />
+          <input type="checkbox" role="switch" checked={pref.enabled} disabled={!pref.email_verified || busy} onChange={(e) => updatePref({enabled: e.target.checked})} />
         </label>
         <div className="reminder-fields">
-          <label>Reminder time<input type="time" value={pref.time} required onChange={(e) => setPref({...pref, time: e.target.value})} /></label>
-          <label>Timezone<input value={pref.timezone} required onChange={(e) => setPref({...pref, timezone: e.target.value})} /></label>
+          <label>Reminder time<input type="time" value={pref.time} required onChange={(e) => updatePref({time: e.target.value})} /></label>
+          <label>Timezone<input value={pref.timezone} required onChange={(e) => updatePref({timezone: e.target.value})} /></label>
         </div>
-        <div className="reminder-actions"><button className="button button-primary" disabled={busy}>{busy ? 'Please wait…' : 'Save reminder'}</button></div>
+        {hasChanges && <p className="reminder-unsaved" role="status">You have unsaved changes.</p>}
+        <div className="reminder-actions"><button className="button button-primary" disabled={busy || !hasChanges}>{busy ? 'Please wait…' : hasChanges ? 'Save changes' : 'No changes to save'}</button><button type="button" className="button button-secondary" onClick={sendTest} disabled={busy || !pref.email_verified}><Mail size={15} aria-hidden="true" /> Send test email</button></div>
       </form>
       {message && <p role="status" className="reminder-status">{message}</p>}
     </>}
