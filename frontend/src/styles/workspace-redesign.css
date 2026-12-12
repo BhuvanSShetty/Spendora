@@ -1030,3 +1030,17 @@
 .donut-canvas .recharts-sector:focus {
   outline: none;
 }
+
+/* Touching the trend chart should not outline the SVG. Keyboard users keep a focus indicator. */
+.trend-canvas .recharts-surface {
+  -webkit-tap-highlight-color: transparent;
+}
+.trend-canvas .recharts-surface:focus {
+  outline: none;
+}
+@media (hover: hover) {
+  .trend-canvas .recharts-surface:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
