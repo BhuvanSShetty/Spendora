@@ -1,3 +1,5 @@
+import { SetupProgress } from './SetupProgress';
+import type { GuidedEditor } from '../../lib/setup';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { LogOut, Pencil } from 'lucide-react';
@@ -64,7 +66,11 @@ export function PersonalWorkspace() {
   );
 }
 
-function DisplayNameEditor({ initialName, onClose }: { initialName: string; onClose: () => void }) {
+export function DisplayNameEditor({ initialName, onClose, guide }: {
+  initialName: string;
+  onClose: () => void;
+  guide?: GuidedEditor;
+}) {
   const { setDisplayName } = useWorkspace();
   const [name, setName] = useState(initialName);
   const [saving, setSaving] = useState(false);
@@ -83,7 +89,8 @@ function DisplayNameEditor({ initialName, onClose }: { initialName: string; onCl
     setSaving(true);
     try {
       await setDisplayName(trimmed);
-      onClose();
+      if (guide) guide.onSaved();
+      else onClose();
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -93,15 +100,19 @@ function DisplayNameEditor({ initialName, onClose }: { initialName: string; onCl
 
   return (
     <Modal
-      title="Edit display name"
+      title={guide ? 'Your display name' : 'Edit display name'}
+      className={guide ? 'setup-modal' : ''}
+      description={guide?.description}
       onClose={() => {
         if (!saving) onClose();
       }}
     >
       <form className="form-stack" onSubmit={submit} aria-busy={saving}>
+        {guide && <SetupProgress step={guide.step} />}
         <label>
           Display name
           <input
+            autoFocus={!!guide}
             autoComplete="nickname"
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -114,16 +125,21 @@ function DisplayNameEditor({ initialName, onClose }: { initialName: string; onCl
           </p>
         )}
         <div className="modal-actions">
+          {guide && (
+            <button type="button" className="text-button" disabled={saving} onClick={guide.onSkip}>
+              Skip this step
+            </button>
+          )}
           <button
             type="button"
             className="button button-secondary"
             onClick={onClose}
             disabled={saving}
           >
-            Cancel
+            {guide ? 'Finish later' : 'Cancel'}
           </button>
           <button type="submit" className="button button-primary" disabled={saving}>
-            {saving ? 'Saving…' : 'Save name'}
+            {saving ? 'Saving…' : (guide?.submitLabel ?? 'Save name')}
           </button>
         </div>
       </form>

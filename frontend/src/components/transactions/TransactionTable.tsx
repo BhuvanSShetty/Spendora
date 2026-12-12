@@ -71,65 +71,68 @@ export function TransactionTable({
                 className={`transaction-mobile-card ${transaction.reviewStatus === 'excluded' ? 'excluded-row' : ''}`}
                 key={transaction.id}
               >
-                <div className="transaction-mobile-head">
-                  <CategoryIcon category={category} />
-                  <div className="transaction-mobile-name">
-                    <strong>{name}</strong>
-                    <span>
-                      {categoryName} · {shortDate(transaction.date)}
-                    </span>
-                  </div>
-                  <strong
-                    className={`transaction-mobile-amount ${['income', 'refund'].includes(transaction.kind) ? 'positive' : ''}`}
-                  >
-                    {['income', 'refund'].includes(transaction.kind)
-                      ? '+'
-                      : transaction.kind === 'expense'
-                        ? '−'
-                        : ''}
-                    {formatMoney(transaction.amountMinor)}
-                  </strong>
-                </div>
-                {transaction.remarks && (
-                  <p className="transaction-mobile-remarks">{transaction.remarks}</p>
-                )}
-                <div className="transaction-mobile-footer">
-                  <div>
-                    <Badge
-                      tone={
-                        transaction.reviewStatus === 'needs_review'
-                          ? 'amber'
+                <details>
+                  <summary className="transaction-mobile-head">
+                    <CategoryIcon category={category} />
+                    <div className="transaction-mobile-name">
+                      <strong>{name}</strong>
+                      <span>
+                        {categoryName} · {shortDate(transaction.date)}
+                      </span>
+                    </div>
+                    <strong
+                      className={`transaction-mobile-amount ${['income', 'refund'].includes(transaction.kind) ? 'positive' : ''}`}
+                    >
+                      {['income', 'refund'].includes(transaction.kind)
+                        ? '+'
+                        : transaction.kind === 'expense'
+                          ? '−'
+                          : ''}
+                      {formatMoney(transaction.amountMinor)}
+                    </strong>
+                    <ChevronRight size={15} className="transaction-disclosure" aria-hidden="true" />
+                  </summary>
+                  {transaction.remarks && (
+                    <p className="transaction-mobile-remarks">{transaction.remarks}</p>
+                  )}
+                  <div className="transaction-mobile-footer">
+                    <div>
+                      <Badge
+                        tone={
+                          transaction.reviewStatus === 'needs_review'
+                            ? 'amber'
+                            : transaction.reviewStatus === 'excluded'
+                              ? 'neutral'
+                              : 'green'
+                        }
+                      >
+                        {transaction.reviewStatus === 'needs_review'
+                          ? 'To review'
                           : transaction.reviewStatus === 'excluded'
-                            ? 'neutral'
-                            : 'green'
-                      }
-                    >
-                      {transaction.reviewStatus === 'needs_review'
-                        ? 'To review'
-                        : transaction.reviewStatus === 'excluded'
-                          ? 'Excluded'
-                          : 'Reviewed'}
-                    </Badge>
-                    {transaction.kind === 'refund' && <span>Refund</span>}
-                    <span>{account?.name ?? 'Account not specified'}</span>
+                            ? 'Excluded'
+                            : 'Reviewed'}
+                      </Badge>
+                      {transaction.kind === 'refund' && <span>Refund</span>}
+                      <span>{account?.name ?? 'Account not specified'}</span>
+                    </div>
+                    <div className="transaction-mobile-actions">
+                      <button
+                        className="icon-button"
+                        aria-label={`Edit ${name}`}
+                        onClick={() => onEdit(transaction)}
+                      >
+                        <PencilLine size={17} />
+                      </button>
+                      <button
+                        className="icon-button"
+                        aria-label={`Delete ${name}`}
+                        onClick={() => setDeleting(transaction)}
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    </div>
                   </div>
-                  <div className="transaction-mobile-actions">
-                    <button
-                      className="icon-button"
-                      aria-label={`Edit ${name}`}
-                      onClick={() => onEdit(transaction)}
-                    >
-                      <PencilLine size={17} />
-                    </button>
-                    <button
-                      className="icon-button"
-                      aria-label={`Delete ${name}`}
-                      onClick={() => setDeleting(transaction)}
-                    >
-                      <Trash2 size={17} />
-                    </button>
-                  </div>
-                </div>
+                </details>
               </article>
             );
           })}
@@ -276,6 +279,7 @@ export function TransactionTable({
       )}
       {deleting && (
         <Modal
+          className="transaction-delete-modal"
           title="Remove this transaction?"
           description={`${deleting.merchant} · ${formatMoney(deleting.amountMinor)}`}
           onClose={() => {

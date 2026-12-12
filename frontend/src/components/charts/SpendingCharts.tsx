@@ -211,20 +211,17 @@ export function CategoryBreakdown({
     transactions,
     categories,
   );
-  const slices = positive
-    .slice(0, 4)
-    .map((group) => ({ ...group, value: Number(group.amountMinor) / 100 }));
-  if (positive.length > 4) {
-    const remaining = positive.slice(4).reduce((sum, group) => sum + group.amountMinor, 0n);
-    slices.push({
-      id: 'remaining',
-      name: 'Other categories',
-      color: '#888888',
-      amountMinor: remaining,
-      count: 0,
-      value: Number(remaining) / 100,
-    });
-  }
+  const slices = positive.map((group) => ({
+    ...group,
+    value: Number(group.amountMinor) / 100,
+  }));
+  const usedCategoryIds = new Set(groups.map((group) => group.id));
+  const zeroSpending = [
+    ...groups.filter((group) => group.amountMinor === 0n),
+    ...categories
+      .filter((category) => !usedCategoryIds.has(category.id))
+      .map((category) => ({ ...category, amountMinor: 0n, count: 0 })),
+  ];
   return (
     <section className="card breakdown-card">
       <CardHeading
@@ -237,7 +234,7 @@ export function CategoryBreakdown({
         }
         action={rangeControl}
       />
-      {!groups.length ? (
+      {!groups.length && !categories.length ? (
         <EmptyState
           title="Your picture starts here"
           description="Add an expense to see your category breakdown."
@@ -259,10 +256,8 @@ export function CategoryBreakdown({
                       nameKey="name"
                       innerRadius={75}
                       outerRadius={99}
-                      paddingAngle={3}
-                      cornerRadius={5}
-                      stroke="#232323"
-                      strokeWidth={3}
+                      paddingAngle={0}
+                      stroke="none"
                       startAngle={90}
                       endAngle={-270}
                       isAnimationActive={false}
@@ -312,6 +307,19 @@ export function CategoryBreakdown({
                   <span>
                     <i style={{ backgroundColor: displayColor(group.color) }} />
                     {group.name} · net refund
+                  </span>
+                  <strong>{formatMoney(group.amountMinor)}</strong>
+                </div>
+              ))}
+            </div>
+          )}
+          {zeroSpending.length > 0 && (
+            <div className="breakdown-legend refund-credit-list" aria-label="Categories with no net spending">
+              {zeroSpending.map((group) => (
+                <div key={group.id}>
+                  <span>
+                    <i style={{ backgroundColor: displayColor(group.color) }} />
+                    {group.name}
                   </span>
                   <strong>{formatMoney(group.amountMinor)}</strong>
                 </div>

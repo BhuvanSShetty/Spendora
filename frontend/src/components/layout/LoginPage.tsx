@@ -1,3 +1,4 @@
+import { saveSetup } from '../../lib/setup';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
@@ -48,6 +49,7 @@ export function LoginPage({
           ? await api.register(email, password)
           : await api.signIn(email, password);
       }
+      if (registering && status?.local) saveSetup(email, 'welcome');
       await connect(token);
     },
   });

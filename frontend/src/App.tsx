@@ -1,3 +1,4 @@
+import { SetupGuide } from './components/settings/SetupGuide';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
@@ -415,6 +416,7 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
           {page === 'loans' && <LoansPage />}
           {page === 'review' && <ReviewPage />}
           {page === 'connections' && <ConnectionsPage />}
+          <SetupGuide key={data.profile.email} page={page} navigate={navigate} />
           {page === 'settings' && <SettingsPage />}
         </main>
         <footer className="app-footer">

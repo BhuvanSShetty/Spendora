@@ -1,3 +1,5 @@
+import { SetupProgress } from './SetupProgress';
+import type { GuidedEditor } from '../../lib/setup';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Check, Landmark, Palette, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -22,15 +24,10 @@ type Editor =
   | { kind: 'account' };
 
 export function WorkspaceLists({ section }: { section: 'categories' | 'accounts' }) {
-  const { data, createCategory, deleteCategory, renameCategory, setCategoryColor, createAccount } =
-    useWorkspace();
+  const { data, deleteCategory } = useWorkspace();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [deleting, setDeleting] = useState<Category | null>(null);
-  const usedColors = new Set(data.categories.map((category) => category.color.toLowerCase()));
-  const nextColor = (
-    categoryColors.find((color) => !usedColors.has(color.value)) ??
-    categoryColors[data.categories.length % categoryColors.length]
-  ).value;
+
 
   return (
     <>
@@ -138,12 +135,7 @@ export function WorkspaceLists({ section }: { section: 'categories' | 'accounts'
       {editor && (
         <ListEditor
           editor={editor}
-          defaultColor={nextColor}
           onClose={() => setEditor(null)}
-          onCategory={createCategory}
-          onRename={renameCategory}
-          onColor={setCategoryColor}
-          onAccount={createAccount}
         />
       )}
     </>
@@ -210,23 +202,17 @@ function DeleteCategoryDialog({
   );
 }
 
-function ListEditor({
-  editor,
-  defaultColor,
-  onClose,
-  onCategory,
-  onRename,
-  onColor,
-  onAccount,
-}: {
+export function ListEditor({ editor, onClose, guide }: {
   editor: Editor;
-  defaultColor: string;
   onClose: () => void;
-  onCategory: (input: Omit<Category, 'id'>) => Promise<void>;
-  onRename: (id: string, name: string) => Promise<void>;
-  onColor: (id: string, color: string) => Promise<void>;
-  onAccount: (input: Omit<Account, 'id'>) => Promise<void>;
+  guide?: GuidedEditor;
 }) {
+  const { data, createCategory, renameCategory, setCategoryColor, createAccount } = useWorkspace();
+  const usedColors = new Set(data.categories.map((category) => category.color.toLowerCase()));
+  const nextColor = (
+    categoryColors.find((color) => !usedColors.has(color.value)) ??
+    categoryColors[data.categories.length % categoryColors.length]
+  ).value;
   const { kind } = editor;
   const existing = kind === 'category' ? editor.category : undefined;
   const editingName = kind === 'category' && !!existing && editor.mode === 'name';
@@ -234,7 +220,7 @@ function ListEditor({
   const [name, setName] = useState(existing?.name ?? '');
   const [type, setType] = useState(kind === 'category' ? 'expense' : 'bank');
   const [color, setColor] = useState(
-    existing ? safeColor(existing.color).toLowerCase() : defaultColor,
+    existing ? safeColor(existing.color).toLowerCase() : nextColor,
   );
   const [reference, setReference] = useState('');
   const [saving, setSaving] = useState(false);
@@ -248,17 +234,18 @@ function ListEditor({
     }
     setSaving(true);
     try {
-      if (editingName && existing) await onRename(existing.id, name.trim());
-      else if (editingColor && existing) await onColor(existing.id, color);
+      if (editingName && existing) await renameCategory(existing.id, name.trim());
+      else if (editingColor && existing) await setCategoryColor(existing.id, color);
       else if (kind === 'category')
-        await onCategory({ name: name.trim(), kind: type as Category['kind'], color });
+        await createCategory({ name: name.trim(), kind: type as Category['kind'], color });
       else
-        await onAccount({
+        await createAccount({
           name: name.trim(),
           kind: type as Account['kind'],
           maskedReference: reference.trim(),
         });
-      onClose();
+      if (guide) guide.onSaved();
+      else onClose();
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -267,6 +254,8 @@ function ListEditor({
   }
   return (
     <Modal
+      className={guide ? 'setup-modal' : ''}
+      description={guide?.description}
       title={
         editingName
           ? 'Edit category name'
@@ -281,10 +270,12 @@ function ListEditor({
       }}
     >
       <form className="form-stack" onSubmit={submit}>
+        {guide && <SetupProgress step={guide.step} />}
         {(!existing || editingName) && (
           <label>
             Name
             <input
+              autoFocus={!!guide}
               required
               maxLength={kind === 'category' ? 80 : 100}
               value={name}
@@ -334,13 +325,18 @@ function ListEditor({
           </p>
         )}
         <div className="modal-actions">
+          {guide && (
+            <button type="button" className="text-button" disabled={saving} onClick={guide.onSkip}>
+              Skip this step
+            </button>
+          )}
           <button
             type="button"
             className="button button-secondary"
             disabled={saving}
             onClick={onClose}
           >
-            Cancel
+            {guide ? 'Finish later' : 'Cancel'}
           </button>
           <button className="button button-primary" disabled={saving}>
             {saving
@@ -349,7 +345,7 @@ function ListEditor({
                 ? 'Save name'
                 : existing
                   ? 'Save colour'
-                  : `Add ${kind}`}
+                  : (guide?.submitLabel ?? `Add ${kind}`)}
           </button>
         </div>
       </form>

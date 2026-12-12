@@ -176,7 +176,7 @@ export function ConnectionsPage() {
           </ol>
           <a
             className="button button-secondary shortcut-install-link"
-            href="https://www.icloud.com/shortcuts/369b459169e042b091f77a76cf1cb4d2"
+            href="https://www.icloud.com/shortcuts/f66f3bf846f0478ebc14efb6d531a584"
             target="_blank"
             rel="noopener noreferrer"
           >
