@@ -7,10 +7,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"expensetracker/internal/domain"
+	"expensetracker/internal/parser"
 	"github.com/jackc/pgx/v5"
+	"regexp"
 )
 
 type Repository struct{ Pool *pgxpool.Pool }
+
+var savedReferencePattern = regexp.MustCompile(`(?i)^[x*• .-]*[0-9]{4}$`)
 
 // The service parses synchronously; this repository commits the capture, optional
 // transaction, and retry receipt atomically. No successful receipt precedes commit.
@@ -18,6 +22,32 @@ func (s *Repository) Capture(ctx context.Context, userID, credentialID string, i
 	return shared.Idempotent(ctx, s.Pool, userID, input.ClientEventID, "capture", input, func(tx pgx.Tx) (domain.Capture, error) {
 		capture := domain.Capture{ID: domain.NewID(), ClientEventID: input.ClientEventID, Status: prepared.Status, Reason: prepared.Reason}
 		if prepared.Transaction != nil {
+			suffix := parser.AccountLastFour(input.Message)
+			if suffix != "" {
+				rows, err := tx.Query(ctx, `SELECT id::text, masked_reference FROM financial_accounts WHERE user_id=$1`, userID)
+				if err != nil {
+					return capture, err
+				}
+				var matches []string
+				for rows.Next() {
+					var id, reference string
+					if err = rows.Scan(&id, &reference); err != nil {
+						rows.Close()
+						return capture, err
+					}
+					if savedReferencePattern.MatchString(reference) && reference[len(reference)-4:] == suffix {
+						matches = append(matches, id)
+					}
+				}
+				err = rows.Err()
+				rows.Close()
+				if err != nil {
+					return capture, err
+				}
+				if len(matches) == 1 {
+					prepared.Transaction.AccountID = &matches[0]
+				}
+			}
 			t, err := transactionrepo.Insert(ctx, tx, userID, *prepared.Transaction)
 			if err != nil {
 				return capture, err

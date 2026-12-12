@@ -32,3 +32,9 @@ func (s *Repository) CreateAccount(ctx context.Context, userID string, a domain.
 	_, err := s.Pool.Exec(ctx, `INSERT INTO financial_accounts(id,user_id,name,kind,masked_reference) VALUES($1,$2,$3,$4,$5)`, a.ID, userID, a.Name, a.Kind, a.MaskedReference)
 	return a, shared.Translate(err)
 }
+
+func (s *Repository) SetAccountReference(ctx context.Context, userID, id, reference string) (domain.Account, error) {
+	var a domain.Account
+	err := s.Pool.QueryRow(ctx, `UPDATE financial_accounts SET masked_reference=$3 WHERE user_id=$1 AND id=$2 RETURNING id::text,name,kind,masked_reference`, userID, id, reference).Scan(&a.ID, &a.Name, &a.Kind, &a.MaskedReference)
+	return a, shared.Translate(err)
+}

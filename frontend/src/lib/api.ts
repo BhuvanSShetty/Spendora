@@ -470,6 +470,14 @@ export class ApiClient {
       maskedReference: String(item.masked_reference ?? ''),
     };
   }
+  async setAccountReference(id: string, reference: string): Promise<Account> {
+    const item = await this.request<RecordJSON>(`/v1/accounts/${id}/reference`, {
+      method: 'PUT',
+      body: JSON.stringify({ masked_reference: reference }),
+    });
+    return { id: String(item.id), name: String(item.name), kind: item.kind as Account['kind'], maskedReference: String(item.masked_reference ?? '') };
+  }
+
   async createCredential(name: string): Promise<{ credential: Credential; token: string }> {
     const result = await this.request<{ credential: RecordJSON; token: string }>(
       '/v1/capture-credentials',

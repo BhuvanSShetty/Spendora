@@ -51,3 +51,22 @@ func (h *Controller) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.JSON(w, http.StatusCreated, a)
 }
+
+func (h *Controller) SetReference(w http.ResponseWriter, r *http.Request) {
+	id, ok := httpx.PathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var input struct {
+		Reference string `json:"masked_reference"`
+	}
+	if !httpx.Decode(w, r, &input) {
+		return
+	}
+	a, err := h.service.SetReference(r.Context(), httpx.Actor(r).UserID, id, input.Reference)
+	if err != nil {
+		h.responses.Fail(w, r, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, a)
+}

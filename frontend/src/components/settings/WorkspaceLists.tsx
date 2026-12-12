@@ -21,7 +21,7 @@ const categoryColors = [
 
 type Editor =
   | { kind: 'category'; category?: Category; mode?: 'name' | 'color' }
-  | { kind: 'account' };
+  | { kind: 'account'; account?: Account };
 
 export function WorkspaceLists({ section }: { section: 'categories' | 'accounts' }) {
   const { data, deleteCategory } = useWorkspace();
@@ -112,6 +112,9 @@ export function WorkspaceLists({ section }: { section: 'categories' | 'accounts'
                     {account.maskedReference ? ` · ${account.maskedReference}` : ''}
                   </small>
                 </span>
+                <button type="button" className="icon-button" aria-label={`Edit last four digits for ${account.name}`} onClick={() => setEditor({ kind: 'account', account })}>
+                  <Pencil size={16} />
+                </button>
               </div>
             ))}
             {!data.accounts.length && (
@@ -207,7 +210,7 @@ export function ListEditor({ editor, onClose, guide }: {
   onClose: () => void;
   guide?: GuidedEditor;
 }) {
-  const { data, createCategory, renameCategory, setCategoryColor, createAccount } = useWorkspace();
+  const { data, createCategory, renameCategory, setCategoryColor, createAccount, setAccountReference } = useWorkspace();
   const usedColors = new Set(data.categories.map((category) => category.color.toLowerCase()));
   const nextColor = (
     categoryColors.find((color) => !usedColors.has(color.value)) ??
@@ -222,13 +225,18 @@ export function ListEditor({ editor, onClose, guide }: {
   const [color, setColor] = useState(
     existing ? safeColor(existing.color).toLowerCase() : nextColor,
   );
-  const [reference, setReference] = useState('');
+  const account = kind === 'account' ? editor.account : undefined;
+  const [reference, setReference] = useState(account?.maskedReference.match(/[0-9]{4}$/)?.[0] ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError('');
-    if ((!existing || editingName) && !name.trim()) {
+    if (kind === 'account' && reference && !/^[0-9]{4}$/.test(reference)) {
+      setError('Enter exactly four digits.');
+      return;
+    }
+    if (!account && (!existing || editingName) && !name.trim()) {
       setError('Enter a name.');
       return;
     }
@@ -238,6 +246,7 @@ export function ListEditor({ editor, onClose, guide }: {
       else if (editingColor && existing) await setCategoryColor(existing.id, color);
       else if (kind === 'category')
         await createCategory({ name: name.trim(), kind: type as Category['kind'], color });
+      else if (account) await setAccountReference(account.id, reference);
       else
         await createAccount({
           name: name.trim(),
@@ -257,7 +266,7 @@ export function ListEditor({ editor, onClose, guide }: {
       className={guide ? 'setup-modal' : ''}
       description={guide?.description}
       title={
-        editingName
+        account ? 'Edit account digits' : editingName
           ? 'Edit category name'
           : existing
             ? `Colour for ${existing.name}`
@@ -271,7 +280,7 @@ export function ListEditor({ editor, onClose, guide }: {
     >
       <form className="form-stack" onSubmit={submit}>
         {guide && <SetupProgress step={guide.step} />}
-        {(!existing || editingName) && (
+        {!account && (!existing || editingName) && (
           <label>
             Name
             <input
@@ -284,7 +293,7 @@ export function ListEditor({ editor, onClose, guide }: {
             />
           </label>
         )}
-        {!existing && (
+        {!existing && !account && (
           <>
             <label>
               Type
@@ -310,10 +319,12 @@ export function ListEditor({ editor, onClose, guide }: {
           <CategoryColorPicker value={color} onChange={setColor} />
         ) : kind === 'account' ? (
           <label>
-            Masked reference · optional
+            Last 4 digits · optional
             <input
-              maxLength={32}
-              placeholder="e.g. •• 4821"
+              inputMode="numeric"
+              pattern="[0-9]{4}"
+              maxLength={4}
+              placeholder="e.g. 4821"
               value={reference}
               onChange={(event) => setReference(event.target.value)}
             />
@@ -345,7 +356,7 @@ export function ListEditor({ editor, onClose, guide }: {
                 ? 'Save name'
                 : existing
                   ? 'Save colour'
-                  : (guide?.submitLabel ?? `Add ${kind}`)}
+                  : (guide?.submitLabel ?? (account ? 'Save digits' : `Add ${kind}`))}
           </button>
         </div>
       </form>

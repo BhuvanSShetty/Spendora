@@ -69,6 +69,7 @@ interface WorkspaceContextValue {
     categoryId: string,
     remarks: string,
     kind?: Transaction['kind'],
+    accountId?: string | null,
   ) => Promise<void>;
   saveBudget: (categoryId: string, limitMinor: number) => Promise<void>;
   copyBudgets: (sourceMonth: string, replace: boolean) => Promise<BudgetCopyResult>;
@@ -77,6 +78,7 @@ interface WorkspaceContextValue {
   renameCategory: (id: string, name: string) => Promise<void>;
   setCategoryColor: (id: string, color: string) => Promise<void>;
   createAccount: (input: Omit<Account, 'id'>) => Promise<void>;
+  setAccountReference: (id: string, reference: string) => Promise<void>;
   createCredential: (name: string) => Promise<string>;
   revokeCredential: (id: string) => Promise<void>;
 }
@@ -366,9 +368,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     categoryId: string,
     remarks: string,
     kind: Transaction['kind'] = transaction.kind,
+    accountId: string | null = transaction.accountId,
   ) {
     await saveTransaction(
-      { ...transaction, kind, categoryId: categoryId || null, remarks, reviewStatus: 'confirmed' },
+      { ...transaction, kind, categoryId: categoryId || null, accountId, remarks, reviewStatus: 'confirmed' },
       transaction,
     );
   }
@@ -549,6 +552,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     notify('Account added');
   }
 
+  async function setAccountReference(id: string, reference: string) {
+    const api = client.current;
+    if (!api) throw new Error('Sign in to your workspace first.');
+    const saved = await api.setAccountReference(id, reference);
+    if (client.current !== api) return;
+    await updateWorkspace((current) => ({ ...current, accounts: current.accounts.map((account) => account.id === id ? saved : account) }));
+    notify('Account updated');
+  }
+
   async function createCredential(name: string) {
     const api = client.current;
     if (!api) throw new Error('Sign in to your workspace first.');
@@ -611,6 +623,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         renameCategory,
         setCategoryColor,
         createAccount,
+        setAccountReference,
         createCredential,
         revokeCredential,
       }}

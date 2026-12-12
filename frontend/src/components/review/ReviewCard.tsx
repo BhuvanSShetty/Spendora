@@ -18,20 +18,19 @@ export function ReviewCard({
   const [selectedKind, setSelectedKind] = useState(transaction.kind);
   const [categoryId, setCategoryId] = useState(transaction.categoryId ?? '');
   const [remarks, setRemarks] = useState(transaction.remarks);
+  const [accountId, setAccountId] = useState(transaction.accountId ?? '');
   const [isSaving, setIsSaving] = useState(false);
   const selectedCategory = data.categories.find((item) => item.id === categoryId);
   const categoryKind = selectedKind === 'income' ? 'income' : 'expense';
   const availableCategories = data.categories.filter((item) => item.kind === categoryKind);
-  const accountName =
-    data.accounts.find((account) => account.id === transaction.accountId)?.name ??
-    'Account not specified';
+  const missingAccount = accountId && !data.accounts.some((account) => account.id === accountId);
   const canChooseIncomeOrRefund = transaction.kind === 'income' || transaction.kind === 'refund';
   const needsCategory = selectedKind !== 'transfer';
 
   async function confirmReview() {
     setIsSaving(true);
     try {
-      await confirmTransaction(transaction, categoryId, remarks, selectedKind);
+      await confirmTransaction(transaction, categoryId, remarks, selectedKind, accountId || null);
     } catch (error) {
       notify('Could not confirm transaction', (error as Error).message, 'error');
     } finally {
@@ -57,9 +56,7 @@ export function ReviewCard({
       </div>
       <h2>{transaction.merchant || 'Transaction'}</h2>
       <div className="review-amount">{formatMoney(transaction.amountMinor)}</div>
-      <p className="review-account">
-        {accountName} · {selectedKind}
-      </p>
+      <p className="review-account">{selectedKind}</p>
       {canChooseIncomeOrRefund && (
         <label>
           Money received as
@@ -104,6 +101,25 @@ export function ReviewCard({
             Add categories in Settings
           </a>{' '}
           to finish this review.
+        </p>
+      )}
+      <label>
+        Bank or account <span className="optional">optional</span>
+        <select
+          value={accountId}
+          disabled={isSaving}
+          onChange={(event) => setAccountId(event.target.value)}
+        >
+          <option value="">Account not specified</option>
+          {missingAccount && <option value={accountId}>Previously selected account</option>}
+          {data.accounts.map((account) => (
+            <option key={account.id} value={account.id}>{account.name}</option>
+          ))}
+        </select>
+      </label>
+      {!data.accounts.length && (
+        <p className="form-note">
+          <a className="text-button" href="/settings">Add an account in Settings</a>
         </p>
       )}
       <label>
