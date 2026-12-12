@@ -273,22 +273,11 @@ export class ApiClient {
     saveMobileAccessToken('');
   }
 
-  async load(month: string): Promise<WorkspaceData> {
-    const [profile, categoryData, accountData, credentials, budgets, captureData] =
-      await Promise.all([
-        this.request<{
-          user: { display_name: string; email?: string; timezone: string };
-          capabilities: { automatic_capture: boolean };
-        }>('/v1/me'),
-        this.request<{ items: Category[] }>('/v1/categories'),
-        this.request<{ items: RecordJSON[] }>('/v1/accounts'),
-        this.listCredentials(),
-        this.budgets(month),
-        this.request<{ items: RecordJSON[] }>('/v1/captures'),
-      ]);
+  private async loadAllTransactions(): Promise<Transaction[]> {
     const transactions: Transaction[] = [];
     let cursor = '';
     let pages = 0;
+
     do {
       const result = await this.request<{ items: RecordJSON[]; next_cursor?: string }>(
         `/v1/transactions?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
@@ -301,6 +290,24 @@ export class ApiClient {
           'This workspace is too large to load in one view. Date-limited loading is required before displaying totals.',
         );
     } while (cursor);
+
+    return transactions;
+  }
+
+  async load(month: string): Promise<WorkspaceData> {
+    const [profile, categoryData, accountData, credentials, budgets, captureData, transactions] =
+      await Promise.all([
+        this.request<{
+          user: { display_name: string; email?: string; timezone: string };
+          capabilities: { automatic_capture: boolean };
+        }>('/v1/me'),
+        this.request<{ items: Category[] }>('/v1/categories'),
+        this.request<{ items: RecordJSON[] }>('/v1/accounts'),
+        this.listCredentials(),
+        this.budgets(month),
+        this.request<{ items: RecordJSON[] }>('/v1/captures'),
+        this.loadAllTransactions(),
+      ]);
     const accounts: Account[] = accountData.items.map((item) => ({
       id: String(item.id),
       name: String(item.name),

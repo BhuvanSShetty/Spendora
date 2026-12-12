@@ -6,6 +6,8 @@ import { ErrorBoundary } from './components/layout/ErrorBoundary';
 import { WorkspaceProvider } from './store/WorkspaceProvider';
 import { ApiError } from './lib/api';
 import './styles.css';
+import './styles/workspace-redesign.css';
+import './styles/forms.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {

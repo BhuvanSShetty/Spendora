@@ -1,0 +1,816 @@
+/* Workspace chrome: shared by every signed-in page. */
+.workspace-shell,
+.desktop-sidebar,
+.navigation-drawer,
+.mobile-dock {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+.desktop-sidebar {
+  background: #111111;
+  border-color: #292929;
+}
+.desktop-sidebar .sidebar-content,
+.navigation-drawer .sidebar-content {
+  padding: 25px 14px 18px;
+}
+.sidebar-content > .brand {
+  padding: 0 10px;
+  margin-bottom: 38px;
+  font-size: 23px;
+  letter-spacing: -0.9px;
+}
+.sidebar-content > .brand img {
+  width: 34px;
+  height: 34px;
+}
+.sidebar-content .nav-label {
+  color: #858585;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  padding: 0 12px;
+  margin-bottom: 9px;
+}
+.sidebar-content .settings-label {
+  margin-top: 25px;
+}
+.sidebar-content nav {
+  gap: 4px;
+}
+.sidebar-content .nav-item {
+  position: relative;
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: #aeaeae;
+  font-size: 13px;
+}
+.sidebar-content .nav-item:hover {
+  color: #f5f5f5;
+  background: #202020;
+}
+.sidebar-content .nav-item.active {
+  color: #f5f5f5;
+  background: #2b2b2b;
+  border-color: #444444;
+}
+.sidebar-content .nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: -15px;
+  width: 3px;
+  height: 21px;
+  border-radius: 0 4px 4px 0;
+  background: #eeeeee;
+}
+.sidebar-content .nav-item.active svg {
+  color: #f2f2f2;
+}
+.sidebar-content .nav-count {
+  color: #eeeeee;
+  background: #3d3d3d;
+  border-radius: 6px;
+}
+.sidebar-bottom {
+  padding-top: 25px;
+}
+.sidebar-content .help-link {
+  color: #a0a0a0;
+}
+.sidebar-content .profile-button {
+  border-color: #303030;
+}
+.sidebar-content .profile-avatar,
+.topbar-avatar {
+  background: #333333;
+  color: #eeeeee;
+}
+.workspace-shell .topbar {
+  height: 68px;
+  background: rgb(15 15 15 / 0.94);
+  border-color: #282828;
+  backdrop-filter: blur(18px);
+}
+.workspace-shell .breadcrumb strong {
+  color: #f2f2f2;
+}
+.workspace-shell .global-search {
+  max-width: 300px;
+  min-height: 37px;
+  border: 1px solid #363636;
+  background: #1c1c1c;
+  border-radius: 9px;
+  padding: 0 10px;
+}
+.workspace-shell .global-search:focus-within {
+  border-color: #929292;
+}
+.workspace-shell .workspace-toolbar {
+  padding-top: 20px;
+}
+.workspace-heading {
+  gap: 9px;
+  color: #969696;
+}
+.workspace-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #bdbdbd;
+}
+.workspace-shell .period-control,
+.workspace-shell .refresh-button {
+  background: #191919;
+  border-color: #383838;
+  border-radius: 9px;
+}
+.workspace-shell .button {
+  border-radius: 9px;
+}
+.workspace-shell .button-primary {
+  background: #dedede;
+  color: #161616;
+  border-color: #dedede;
+}
+.workspace-shell .button-primary:hover:not(:disabled) {
+  background: #f5f5f5;
+}
+.workspace-shell .card,
+.workspace-shell .metric-card {
+  background: #191919;
+  border-color: #363636;
+  border-radius: 14px;
+  box-shadow: none;
+}
+.workspace-shell .page-heading h1 {
+  letter-spacing: -0.035em;
+}
+.workspace-shell .card-heading h2 {
+  color: #f2f2f2;
+}
+.workspace-shell .card-heading p {
+  color: #a3a3a3;
+}
+.workspace-shell .segmented {
+  border-radius: 8px;
+  background: #131313;
+}
+.workspace-shell .segmented button.active {
+  color: #eeeeee;
+  background: #383838;
+}
+.workspace-shell .app-footer {
+  border-color: #292929;
+}
+.mobile-dock {
+  display: none;
+}
+
+/* Overview: a calm focal point, followed by the selected month's numbers. */
+.overview-page {
+  gap: 20px;
+}
+.overview-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.64fr);
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid #3a3a3a;
+  border-radius: 17px;
+  background: linear-gradient(115deg, #252525 0%, #1b1b1b 58%, #171717 100%);
+}
+.overview-intro {
+  padding: 30px 32px 28px;
+}
+.overview-kicker,
+.overview-section-label {
+  color: #bdbdbd;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+.overview-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.overview-kicker > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #dedede;
+}
+.overview-intro h1 {
+  max-width: 600px;
+  margin-top: 16px;
+  color: #f5f5f5;
+  font-size: clamp(25px, 2.7vw, 38px);
+  line-height: 1.13;
+  letter-spacing: -0.045em;
+  font-weight: 650;
+}
+.overview-intro p {
+  margin-top: 12px;
+  color: #b2b2b2;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.overview-intro p strong {
+  color: #e8e8e8;
+  font-weight: 550;
+}
+.overview-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 22px;
+  color: #e0e0e0;
+  font-size: 12px;
+  font-weight: 650;
+}
+.overview-link:hover {
+  color: #ffffff;
+}
+.today-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 15px;
+  margin: 14px;
+  padding: 25px;
+  border: 1px solid #404040;
+  border-radius: 12px;
+  background: rgb(10 10 10 / 0.35);
+}
+.today-panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #bcbcbc;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.today-panel > strong {
+  color: #f7f7f7;
+  font-size: clamp(30px, 3vw, 42px);
+  line-height: 1;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+.today-panel-date {
+  color: #b0b0b0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.today-panel-date i {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin: 0 6px 3px;
+  border-radius: 50%;
+  background: #999999;
+}
+.overview-section-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 2px -8px;
+  color: #969696;
+}
+.overview-section-label span:last-child {
+  color: #c1c1c1;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+.overview-page .metrics-grid {
+  gap: 12px;
+}
+.overview-page .metric-card {
+  padding: 18px 19px;
+}
+.overview-page .metric-value {
+  color: #f3f3f3;
+  letter-spacing: -0.035em;
+}
+.overview-page .metric-icon {
+  background: #292929;
+  color: #d0d0d0;
+}
+.overview-page .review-banner {
+  border-radius: 12px;
+}
+.overview-page .dashboard-grid {
+  gap: 16px;
+}
+.overview-page .month-notes {
+  background: #1d1d1d;
+  border-color: #393939;
+}
+.overview-page .month-notes h2 {
+  letter-spacing: -0.03em;
+}
+
+@media (max-width: 900px) {
+  .workspace-shell .topbar {
+    height: 64px;
+  }
+  .mobile-dock {
+    position: fixed;
+    z-index: 35;
+    right: 12px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 12px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    min-height: 62px;
+    padding: 5px;
+    border: 1px solid #494949;
+    border-radius: 17px;
+    background: rgb(26 26 26 / 0.96);
+    box-shadow: 0 10px 35px rgb(0 0 0 / 0.38);
+    backdrop-filter: blur(20px);
+  }
+  .mobile-dock button {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    border-radius: 11px;
+    color: #aaaaaa;
+    font-size: 10px;
+    line-height: 1;
+  }
+  .mobile-dock button.active {
+    background: #383838;
+    color: #f5f5f5;
+  }
+  .mobile-dock-icon {
+    position: relative;
+    display: flex;
+  }
+  .mobile-dock-count {
+    position: absolute;
+    top: -6px;
+    right: -12px;
+    min-width: 15px;
+    padding: 3px;
+    border-radius: 10px;
+    background: #dedede;
+    color: #161616;
+    font-size: 9px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .workspace-shell .app-footer {
+    padding-bottom: calc(95px + env(safe-area-inset-bottom));
+  }
+  .navigation-drawer .sidebar-content {
+    padding-top: 16px;
+  }
+}
+@media (max-width: 620px) {
+  .workspace-shell .topbar {
+    height: 60px;
+  }
+  .workspace-shell .workspace-toolbar {
+    padding-top: 16px;
+  }
+  .overview-page {
+    gap: 16px;
+  }
+  .overview-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview-intro {
+    padding: 23px 21px 8px;
+  }
+  .overview-intro h1 {
+    max-width: 320px;
+    font-size: 28px;
+  }
+  .overview-intro p {
+    font-size: 12px;
+  }
+  .overview-link {
+    margin-top: 15px;
+  }
+  .today-panel {
+    margin: 16px 12px 12px;
+    padding: 17px;
+    gap: 11px;
+  }
+  .today-panel > strong {
+    font-size: 31px;
+  }
+  .overview-section-label {
+    margin-top: 6px;
+  }
+  .overview-page .metrics-grid {
+    gap: 9px;
+  }
+  .overview-page .metric-card {
+    padding: 14px 12px;
+  }
+  .overview-page .metric-value {
+    font-size: clamp(20px, 6vw, 25px);
+  }
+  .overview-page .metric-foot {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-dock,
+  .overview-hero {
+    scroll-behavior: auto;
+  }
+}
+
+/* The compact overview table becomes a readable list on a phone. */
+@media (max-width: 620px) {
+  .overview-page .recent-card .table-scroll {
+    overflow: visible;
+  }
+  .overview-page .recent-card .transaction-table,
+  .overview-page .recent-card .transaction-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .overview-page .recent-card .transaction-table thead {
+    display: none;
+  }
+  .overview-page .recent-card .transaction-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 12px;
+    padding: 15px 17px;
+    border-bottom: 1px solid var(--border);
+  }
+  .overview-page .recent-card .transaction-table tr:last-child {
+    border-bottom: 0;
+  }
+  .overview-page .recent-card .transaction-table td,
+  .overview-page .recent-card .transaction-table td:first-child,
+  .overview-page .recent-card .transaction-table td:last-child {
+    padding: 0;
+    border: 0;
+  }
+  .overview-page .recent-card .transaction-table td:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .overview-page .recent-card .transaction-table td:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+    padding-left: 45px;
+  }
+  .overview-page .recent-card .transaction-table td:nth-child(3) {
+    grid-column: 1;
+    grid-row: 3;
+    padding-left: 45px;
+  }
+  .overview-page .recent-card .transaction-table td:nth-child(4) {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+  .overview-page .recent-card .transaction-title {
+    max-width: none;
+  }
+}
+@media (max-width: 380px) {
+  .mobile-dock button {
+    font-size: 9px;
+  }
+}
+
+/* A floating dock stays available across the workspace. */
+.workspace-shell,
+.workspace-shell.sidebar-closed {
+  padding-left: 0;
+}
+.workspace-shell .app-footer {
+  padding-bottom: 120px;
+}
+.mobile-dock {
+  position: fixed;
+  z-index: 35;
+  left: 50%;
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  min-height: 64px;
+  padding: 7px;
+  transform: translateX(-50%);
+  border: 1px solid #414141;
+  border-radius: 999px;
+  background: rgb(18 18 18 / 0.94);
+  box-shadow:
+    0 15px 45px rgb(0 0 0 / 0.45),
+    inset 0 1px rgb(255 255 255 / 0.04);
+  backdrop-filter: blur(20px);
+}
+.mobile-dock button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: #b1b1b1;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+  transition:
+    color 180ms ease,
+    background 180ms ease;
+}
+.mobile-dock button:hover {
+  color: #fff;
+  background: #292929;
+}
+.mobile-dock button.active {
+  color: #111;
+  background: #f0f0f0;
+}
+.mobile-dock-icon {
+  position: relative;
+  display: flex;
+}
+.mobile-dock-count {
+  position: absolute;
+  top: -8px;
+  right: -10px;
+  min-width: 15px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #dedede;
+  color: #161616;
+  font-size: 9px;
+  font-weight: 700;
+  text-align: center;
+}
+.dock-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: stretch;
+  padding: 0 18px 0 12px;
+  margin-right: 4px;
+  border-right: 1px solid #353535;
+  font-size: 16px;
+  letter-spacing: -0.04em;
+}
+.mobile-dock .dock-profile {
+  margin-left: 4px;
+  padding-left: 15px;
+  border-left: 1px solid #353535;
+  border-radius: 0 999px 999px 0;
+}
+.dock-profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #303030;
+  color: #eee;
+  font-size: 12px;
+}
+@media (max-width: 900px) {
+  .mobile-dock {
+    left: 12px;
+    right: 12px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: auto;
+    max-width: none;
+    min-height: 62px;
+    padding: 5px;
+    transform: none;
+    border-radius: 17px;
+  }
+  .mobile-dock button {
+    min-width: 0;
+    min-height: 52px;
+    flex-direction: column;
+    gap: 4px;
+    padding: 3px 0;
+    border-radius: 11px;
+    font-size: 10px;
+  }
+  .mobile-dock button.active {
+    color: #f2f2f2;
+    background: #383838;
+  }
+  .mobile-dock .dock-brand,
+  .mobile-dock .dock-profile {
+    display: none;
+  }
+  .workspace-shell .app-footer {
+    padding-bottom: calc(95px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 380px) {
+  .mobile-dock button {
+    font-size: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-dock button {
+    transition: none;
+  }
+}
+
+/* Desktop secondary pages open above the dock; phones keep the full drawer. */
+.dock-more {
+  position: relative;
+}
+.mobile-dock button.dock-more-mobile {
+  display: none;
+}
+.dock-more-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 225px;
+  padding: 9px;
+  border: 1px solid #3a3a3a;
+  border-radius: 16px;
+  background: #1b1b1b;
+  box-shadow: 0 16px 45px rgb(0 0 0 / 0.48);
+}
+.dock-more-heading {
+  padding: 9px 11px 7px;
+  color: #9e9e9e;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+}
+.mobile-dock .dock-more-menu button {
+  justify-content: flex-start;
+  min-height: 42px;
+  padding: 0 11px;
+  border-radius: 9px;
+  color: #d1d1d1;
+  text-align: left;
+  font-size: 13px;
+}
+.mobile-dock .dock-more-menu button:hover,
+.mobile-dock .dock-more-menu button.current {
+  background: #303030;
+  color: #fff;
+}
+@media (max-width: 900px) {
+  .dock-more {
+    display: none;
+  }
+  .mobile-dock button.dock-more-mobile {
+    display: inline-flex;
+  }
+}
+
+/* The same More menu works on phones without a separate side drawer. */
+@media (max-width: 900px) {
+  .dock-more {
+    display: block;
+    min-width: 0;
+  }
+  .mobile-dock .dock-more > button {
+    display: flex;
+    width: 100%;
+  }
+  .dock-more-menu {
+    width: min(225px, calc(100vw - 32px));
+  }
+  .mobile-dock .dock-more-menu button {
+    width: 100%;
+    flex-direction: row;
+    gap: 10px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 900px) {
+  .mobile-dock {
+    border-radius: 999px;
+  }
+  .mobile-dock > button,
+  .mobile-dock .dock-more > button {
+    border-radius: 999px;
+  }
+}
+
+/* Keep secondary navigation within reach above the mobile dock. */
+.workspace-toolbar .toolbar-actions {
+  margin-left: auto;
+}
+@media (max-width: 900px) {
+  .mobile-dock .dock-more {
+    position: static;
+  }
+  .mobile-dock .dock-more-menu {
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 12px);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    width: auto;
+    padding: 14px;
+    border: 1px solid #3b3b3b;
+    border-radius: 22px;
+    background: #191919;
+    box-shadow: 0 14px 45px rgb(0 0 0 / 0.5);
+  }
+  .dock-more-heading {
+    grid-column: 1 / -1;
+    padding: 1px 3px 8px;
+    color: #f3f3f3;
+    font-size: 16px;
+    letter-spacing: -0.02em;
+    text-transform: none;
+  }
+  .mobile-dock .dock-more-menu button {
+    min-width: 0;
+    min-height: 56px;
+    padding: 10px;
+    border: 1px solid #343434;
+    border-radius: 12px;
+    background: #242424;
+    color: #ededed;
+    font-size: 12px;
+    line-height: 1.3;
+    white-space: normal;
+  }
+  .mobile-dock .dock-more-menu button svg {
+    flex: 0 0 auto;
+    color: #c2c2c2;
+  }
+  .mobile-dock .dock-more-menu button:last-child {
+    grid-column: 1 / -1;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dock-more-menu {
+    animation: more-panel-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @keyframes more-panel-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* Keep the native selectors accessible without a box around each half. */
+.workspace-shell .period-control > select:focus,
+.workspace-shell .period-control > select:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.workspace-shell .period-control:focus-within {
+  border-color: #767676;
+}
+.workspace-shell .period-control:has(> select:focus-visible) {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.16);
+}
+.workspace-greeting {
+  min-width: 0;
+  margin: 0;
+  color: #bdbdbd;
+  font-size: 16px;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
+}
+.workspace-greeting strong {
+  color: #f0f0f0;
+  font-weight: 600;
+}
+@media (max-width: 620px) {
+  .workspace-shell .workspace-toolbar.has-greeting {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 15px;
+  }
+  .workspace-greeting {
+    font-size: 15px;
+  }
+}

@@ -1,23 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
+  BarChart3,
   Bell,
+  Inbox,
+  LayoutDashboard,
+  Landmark,
+  Link2,
   CalendarDays,
-  Download,
+  CircleHelp,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
+  ReceiptText,
   RefreshCw,
   Search,
-  ShieldCheck,
+  Settings2,
+  Target,
+  X,
 } from 'lucide-react';
 import type { Page, Transaction } from './types';
 import { useWorkspace } from './store/WorkspaceProvider';
-import { MONTHS } from './lib/dates';
-import { monthTransactions } from './lib/analytics';
-import { exportTransactions } from './lib/export';
-import { PAGE_TITLES, Sidebar } from './components/layout/Sidebar';
+import { greetingForTime, MONTHS } from './lib/dates';
+import { PAGE_TITLES } from './components/layout/Sidebar';
 import { LoginPage } from './components/layout/LoginPage';
 import { ExpenseModal } from './components/transactions/ExpenseModal';
 import { Modal, Toasts } from './components/ui/Shared';
@@ -128,29 +132,85 @@ export default function App() {
     setRoute(next);
   }
 
-  if (restoringSession || sessionError) {
+  // The public landing page doesn't need private workspace data to render.
+  if (route === '') {
+    return <LandingPage signedIn={signedIn} onNavigate={navigate} />;
+  }
+
+  if (sessionError) {
     return (
-      <main className="session-status" aria-busy={restoringSession}>
-        {restoringSession ? (
-          <p role="status">Opening Spendora…</p>
-        ) : (
-          <>
-            <p role="alert">{sessionError}</p>
-            <button type="button" className="button button-primary" onClick={retrySession}>
-              Try again
-            </button>
-          </>
-        )}
+      <main className="session-status">
+        <p role="alert">{sessionError}</p>
+        <button type="button" className="button button-primary" onClick={retrySession}>
+          Try again
+        </button>
       </main>
     );
   }
 
-  return route === '' ? (
-    <LandingPage signedIn={signedIn} onNavigate={navigate} />
-  ) : signedIn ? (
+  if (restoringSession) return <WorkspaceStartup />;
+
+  return signedIn ? (
     <Workspace page={isWorkspacePage(route) ? route : 'overview'} onNavigate={navigate} />
   ) : (
     <LoginPage registering={route === 'register'} onRouteChange={navigate} />
+  );
+}
+
+function WorkspaceStartup() {
+  return (
+    <main className="workspace-startup" role="status" aria-busy="true">
+      <span className="sr-only">Checking your session and loading your workspace.</span>
+      <div className="startup-layout" aria-hidden="true">
+        <div className="startup-main">
+          <div className="startup-header">
+            <span />
+          </div>
+          <div className="startup-content">
+            <div className="startup-heading">
+              <span />
+              <span />
+            </div>
+            <div className="startup-cards">
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
+            <div className="startup-panel">
+              <div className="startup-loader">
+                <span className="startup-mark">
+                  <img src="/spendora-mark.svg" alt="" />
+                </span>
+                <span>Preparing your workspace</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function WorkspaceGreeting({ name, timeZone }: { name: string; timeZone: string }) {
+  const [greeting, setGreeting] = useState(() => greetingForTime(timeZone));
+
+  useEffect(() => {
+    const update = () => setGreeting(greetingForTime(timeZone));
+    update();
+    const timer = window.setInterval(update, 60_000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [timeZone]);
+
+  const firstName = name.trim().split(/\s+/)[0] || 'there';
+  return (
+    <p className="workspace-greeting">
+      {greeting}, <strong>{firstName}</strong>.
+    </p>
   );
 }
 
@@ -159,10 +219,11 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
   const [search, setSearch] = useState('');
   const [expense, setExpense] = useState<{ existing?: Transaction } | null>(null);
   const [help, setHelp] = useState(false);
-  const [mobileNav, setMobileNav] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const searchRef = useRef<HTMLInputElement>(null);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
 
   const pending = data.transactions.filter((item) => item.reviewStatus === 'needs_review').length;
   const years = [
@@ -202,20 +263,39 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
     return () => window.removeEventListener('keydown', handle);
   }, []);
 
+  // Dismiss the menu when clicking outside it or pressing Escape.
+  useEffect(() => {
+    if (!moreOpen) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && !moreRef.current?.contains(event.target)) {
+        setMoreOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMoreOpen(false);
+        moreButtonRef.current?.focus();
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [moreOpen]);
+
   function navigate(next: Page) {
     onNavigate(next);
-    setMobileNav(false);
+    setMoreOpen(false);
   }
 
   function searchSubmit(event: FormEvent) {
     event.preventDefault();
     navigate('transactions');
-  }
-
-  function exportMonth() {
-    const transactions = monthTransactions(data.transactions, month);
-    exportTransactions(transactions, data.categories, month);
-    notify('Your export is ready', `${transactions.length} transactions exported as CSV.`);
   }
 
   async function refreshWorkspace() {
@@ -226,14 +306,6 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
     }
   }
 
-  const sidebarProps = {
-    page,
-    navigate,
-    onHelp: () => {
-      setMobileNav(false);
-      setHelp(true);
-    },
-  };
   return (
     <>
       <a
@@ -246,38 +318,9 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
       >
         Skip to content
       </a>
-      <aside
-        id="desktop-navigation"
-        className={sidebarOpen ? 'desktop-sidebar' : 'desktop-sidebar is-closed'}
-        inert={!sidebarOpen}
-      >
-        <Sidebar {...sidebarProps} />
-      </aside>
-      <div className={sidebarOpen ? 'workspace-shell' : 'workspace-shell sidebar-closed'}>
+      <div className="workspace-shell">
         <header className="topbar">
           <div className="breadcrumb">
-            <button
-              type="button"
-              className="icon-button desktop-menu-button"
-              aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
-              aria-expanded={sidebarOpen}
-              aria-controls="desktop-navigation"
-              onClick={() => setSidebarOpen((open) => !open)}
-            >
-              {sidebarOpen ? <PanelLeftClose size={21} /> : <PanelLeftOpen size={21} />}
-            </button>
-            <button
-              type="button"
-              className="icon-button mobile-menu-button"
-              aria-label="Open navigation"
-              aria-haspopup="dialog"
-              aria-expanded={mobileNav}
-              onClick={() => setMobileNav(true)}
-            >
-              <Menu size={21} />
-            </button>
-            <span>Workspace</span>
-            <span className="breadcrumb-separator">/</span>
             <strong>{PAGE_TITLES[page]}</strong>
           </div>
           <form className="global-search" onSubmit={searchSubmit}>
@@ -309,13 +352,10 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
             </button>
           </div>
         </header>
-        <div className="workspace-toolbar">
-          <div className="workspace-heading">
-            <span className="workspace-mini-logo">
-              <ShieldCheck size={16} />
-            </span>
-            <span>Your personal money space</span>
-          </div>
+        <div className={`workspace-toolbar ${page === 'overview' ? 'has-greeting' : ''}`}>
+          {page === 'overview' && (
+            <WorkspaceGreeting name={data.profile.name} timeZone={data.profile.timezone} />
+          )}
           <div className="toolbar-actions">
             <div className="period-control">
               <CalendarDays size={16} />
@@ -349,10 +389,6 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
               aria-label="Refresh workspace"
             >
               <RefreshCw size={17} className={busy ? 'spin' : ''} />
-            </button>
-            <button className="button button-secondary toolbar-export" onClick={exportMonth}>
-              <Download size={16} />
-              <span>Export</span>
             </button>
             <button className="button button-primary" onClick={() => setExpense({})}>
               <Plus size={18} />
@@ -390,16 +426,112 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
           </span>
         </footer>
       </div>
+      <nav className="mobile-dock" aria-label="Quick navigation">
+        <span className="dock-brand" aria-label="Spendora">
+          <img src="/spendora-mark.svg" width="28" height="28" alt="" />
+          <strong>
+            spendora<span className="brand-dot">.</span>
+          </strong>
+        </span>
+        {[
+          {
+            page: 'overview' as const,
+            label: 'Overview',
+            icon: LayoutDashboard,
+          },
+          {
+            page: 'transactions' as const,
+            label: 'Transactions',
+            icon: ReceiptText,
+          },
+          { page: 'analytics' as const, label: 'Analytics', icon: BarChart3 },
+          { page: 'review' as const, label: 'Review', icon: Inbox },
+        ].map(({ page: target, label, icon: Icon }) => (
+          <button
+            type="button"
+            key={target}
+            className={page === target ? 'active' : ''}
+            aria-current={page === target ? 'page' : undefined}
+            onClick={() => navigate(target)}
+          >
+            <span className="mobile-dock-icon">
+              <Icon size={19} strokeWidth={1.8} />
+              {target === 'review' && pending > 0 && (
+                <span className="mobile-dock-count">{pending}</span>
+              )}
+            </span>
+            <span>{label}</span>
+          </button>
+        ))}
+        <div className="dock-more" ref={moreRef}>
+          <button
+            ref={moreButtonRef}
+            type="button"
+            className={
+              !['overview', 'transactions', 'analytics', 'review'].includes(page) ? 'active' : ''
+            }
+            aria-label="More navigation options"
+            aria-current={
+              !['overview', 'transactions', 'analytics', 'review'].includes(page)
+                ? 'page'
+                : undefined
+            }
+            aria-expanded={moreOpen}
+            aria-controls="more-pages"
+            onClick={() => setMoreOpen((open) => !open)}
+          >
+            <span className="mobile-dock-icon">
+              {moreOpen ? <X size={19} strokeWidth={1.8} /> : <Menu size={19} strokeWidth={1.8} />}
+            </span>
+            <span>More</span>
+          </button>
+          {moreOpen && (
+            <nav id="more-pages" className="dock-more-menu" aria-label="More pages">
+              <span className="dock-more-heading">More</span>
+              {[
+                { page: 'budgets' as const, icon: Target },
+                { page: 'loans' as const, icon: Landmark },
+                { page: 'connections' as const, icon: Link2 },
+                { page: 'settings' as const, icon: Settings2 },
+              ].map(({ page: target, icon: Icon }) => (
+                <button
+                  type="button"
+                  key={target}
+                  className={page === target ? 'current' : ''}
+                  aria-current={page === target ? 'page' : undefined}
+                  onClick={() => navigate(target)}
+                >
+                  <Icon size={18} strokeWidth={1.8} />
+                  <span>{PAGE_TITLES[target]}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  setHelp(true);
+                }}
+              >
+                <CircleHelp size={18} strokeWidth={1.8} />
+                <span>Help &amp; shortcuts</span>
+              </button>
+            </nav>
+          )}
+        </div>
+        <button
+          type="button"
+          className="dock-profile"
+          aria-label="Open profile settings"
+          onClick={() => navigate('settings')}
+        >
+          <span className="dock-profile-avatar">
+            {Array.from(data.profile.name || 'Your workspace')[0].toUpperCase()}
+          </span>
+          <span>Account</span>
+        </button>
+      </nav>
       <Toasts />
       {expense && <ExpenseModal existing={expense.existing} onClose={() => setExpense(null)} />}
-      <Modal
-        title="Your workspace"
-        open={mobileNav}
-        onClose={() => setMobileNav(false)}
-        className="navigation-drawer"
-      >
-        <Sidebar {...sidebarProps} />
-      </Modal>
       {help && (
         <Modal
           title="A little help getting around"

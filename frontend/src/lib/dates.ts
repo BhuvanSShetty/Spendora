@@ -69,3 +69,22 @@ export function dateInTimeZone(timeZone = 'Asia/Kolkata', now = new Date()): str
 export function localToday(): string {
   return dateInTimeZone();
 }
+
+/** Greeting based on the account's local time. */
+export function greetingForTime(timeZone = 'Asia/Kolkata', now = new Date()): string {
+  const hourIn = (zone: string) =>
+    Number(
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: zone,
+        hour: '2-digit',
+        hourCycle: 'h23',
+      }).format(now),
+    );
+  let hour: number;
+  try {
+    hour = hourIn(timeZone || 'Asia/Kolkata');
+  } catch {
+    hour = hourIn('Asia/Kolkata');
+  }
+  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+}

@@ -3188,6 +3188,40 @@ select option {
   text-align:center;
 }
 
+.workspace-startup { min-height: 100dvh; background: var(--canvas); }
+.startup-layout { display: flex; min-height: 100dvh; }
+.startup-header span, .startup-heading span, .startup-cards span {
+  display: block;
+  border-radius: 8px;
+  background: var(--surface);
+  animation: startup-pulse 1.8s ease-in-out infinite alternate;
+}
+.startup-main { min-width: 0; flex: 1; }
+.startup-header { height: 67px; display: flex; align-items: center; padding: 0 32px; border-bottom: 1px solid var(--border); }
+.startup-header span { width: 150px; height: 12px; }
+.startup-content { max-width: 1480px; margin: auto; padding: 48px 32px; }
+.startup-heading { display: grid; gap: 14px; margin-bottom: 34px; }
+.startup-heading span:first-child { width: min(230px, 70%); height: 25px; }
+.startup-heading span:last-child { width: min(340px, 90%); height: 12px; }
+.startup-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.startup-cards span { height: 118px; border: 1px solid var(--border); }
+.startup-panel { height: 250px; margin-top: 20px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft); }
+.startup-loader { display: grid; justify-items: center; gap: 18px; color: var(--muted); font-size: 13px; }
+.startup-mark { position: relative; display: grid; width: 66px; height: 66px; place-items: center; }
+.startup-mark::before { content: ''; position: absolute; inset: 0; border: 1px solid var(--border-strong); border-top-color: var(--green); border-radius: 50%; animation: startup-spin 1.6s linear infinite; }
+.startup-mark img { width: 40px; height: 40px; }
+@keyframes startup-pulse { from { opacity: .55; } to { opacity: 1; } }
+@keyframes startup-spin { to { transform: rotate(360deg); } }
+@media (max-width: 720px) {
+  .startup-header { height: 60px; padding: 0 20px; }
+  .startup-content { padding: 32px 20px; }
+  .startup-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .startup-cards span { height: 100px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .startup-header span, .startup-heading span, .startup-cards span, .startup-mark::before { animation: none; }
+}
+
 /* Compact analytics controls and readable mobile breakdowns. */
 .analytics-range-select { min-width: 130px; max-width: 100%; padding: 8px 30px 8px 10px; border: 1px solid var(--border); border-radius: 8px; background-color: #262626; color: var(--ink); font-size: 12px; }
 .frequency-mobile-list, .analytics-insights-mobile { display: none; }

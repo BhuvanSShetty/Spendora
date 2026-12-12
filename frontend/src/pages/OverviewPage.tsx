@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, Inbox, ReceiptText, Sparkles, Target, Wallet } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Inbox, ReceiptText, Target, Wallet } from 'lucide-react';
 import type { Page, Transaction } from '../types';
 import { useWorkspace } from '../store/WorkspaceProvider';
 import { budgetRows, dayTotals, monthTransactions, totals } from '../lib/analytics';
@@ -12,7 +12,7 @@ import {
 } from '../components/charts/SpendingCharts';
 import { TransactionTable } from '../components/transactions/TransactionTable';
 import { CategoryIcon, displayColor } from '../components/ui/CategoryIcon';
-import { CardHeading, MetricCard, PageHeading } from '../components/ui/Shared';
+import { CardHeading, MetricCard } from '../components/ui/Shared';
 
 export function OverviewPage({
   navigate,
@@ -58,19 +58,34 @@ export function OverviewPage({
     .slice(0, 4);
 
   return (
-    <div className="page-content">
-      <PageHeading
-        eyebrow="A LITTLE CLARITY, EVERY DAY"
-        title="Your spending, at a glance"
-        description={`Here’s your financial picture for ${monthLabel(month)}.`}
-      />
-      <div className="overview-today">
-        <MetricCard
-          label="Today’s spending"
-          value={formatMoney(todaySpending.net)}
-          detail={`${shortDate(today)} · expenses less refunds`}
-          icon={<CalendarDays size={19} />}
-        />
+    <div className="page-content overview-page">
+      <section className="overview-hero" aria-labelledby="overview-title">
+        <div className="overview-intro">
+          <span className="overview-kicker">
+            <span aria-hidden="true" /> YOUR OVERVIEW
+          </span>
+          <h1 id="overview-title">A clearer view of your money.</h1>
+          <p>
+            Your spending and plans for <strong>{monthLabel(month)}</strong>, all in one place.
+          </p>
+          <button className="overview-link" onClick={() => navigate('analytics')}>
+            Explore insights <ArrowUpRight size={15} />
+          </button>
+        </div>
+        <div className="today-panel">
+          <div className="today-panel-top">
+            <span>TODAY'S SPENDING</span>
+            <CalendarDays size={18} aria-hidden="true" />
+          </div>
+          <strong>{formatMoney(todaySpending.net)}</strong>
+          <span className="today-panel-date">
+            {shortDate(today)} <i /> Expenses less refunds
+          </span>
+        </div>
+      </section>
+      <div className="overview-section-label">
+        <span>MONTHLY SNAPSHOT</span>
+        <span>{monthLabel(month)}</span>
       </div>
       <div className="metrics-grid">
         <MetricCard
@@ -118,13 +133,13 @@ export function OverviewPage({
       {pending.length > 0 && (
         <div className="review-banner">
           <span className="review-banner-icon">
-            <Sparkles size={21} />
+            <Inbox size={21} />
           </span>
           <div>
-            <strong>A few details, a clearer picture.</strong>
+            <strong>Transactions to review</strong>
             <p>
-              {pending.length} transactions are ready for a quick review. Finish them now or come
-              back later.
+              {pending.length} {pending.length === 1 ? 'transaction is' : 'transactions are'}{' '}
+              waiting for your review.
             </p>
           </div>
           <button className="button button-review" onClick={() => navigate('review')}>
@@ -140,7 +155,7 @@ export function OverviewPage({
         <section className="card recent-card">
           <CardHeading
             title="Recent transactions"
-            description="The little things that add up."
+            description={`Your latest activity in ${monthLabel(month)}.`}
             action={
               <button className="text-button" onClick={() => navigate('transactions')}>
                 View all
@@ -152,7 +167,7 @@ export function OverviewPage({
         <section className="card budget-preview">
           <CardHeading
             title="Your budgets"
-            description="A little intention goes a long way."
+            description="See how your spending compares to your limits."
             action={
               <button className="text-button" onClick={() => navigate('budgets')}>
                 Manage
@@ -193,7 +208,7 @@ export function OverviewPage({
           ) : (
             <div className="mini-empty">
               <Target size={27} />
-              <p>A budget gives every category a little direction.</p>
+              <p>Set a monthly limit for your categories.</p>
               <button className="button button-secondary" onClick={() => navigate('budgets')}>
                 Set a budget
               </button>
@@ -207,14 +222,10 @@ export function OverviewPage({
           <span className="notes-icon">
             <Inbox size={22} />
           </span>
-          <span className="eyebrow">YOUR MONTH IN PERSPECTIVE</span>
-          <h2>
-            Small expenses.
-            <br />A bigger picture.
-          </h2>
+          <span className="eyebrow">MONTHLY SUMMARY</span>
+          <h2>Your month in numbers</h2>
           <p>
-            You recorded <strong>{summary.count} expenses</strong> this month. Keeping categories up
-            to date makes your trends easier to understand.
+            You recorded <strong>{summary.count} expenses</strong> in {monthLabel(month)}.
           </p>
           <div className="month-note-stat">
             <span>Refunds received</span>

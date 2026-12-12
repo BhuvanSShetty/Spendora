@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Download, Search, SlidersHorizontal } from 'lucide-react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import type { Transaction } from '../types';
 import { useWorkspace } from '../store/WorkspaceProvider';
 import { monthTransactions, totals } from '../lib/analytics';
-import { exportTransactions } from '../lib/export';
 import { formatMoney } from '../lib/money';
 import { TransactionTable } from '../components/transactions/TransactionTable';
 import { PageHeading } from '../components/ui/Shared';
@@ -17,7 +16,7 @@ export function TransactionsPage({
   search: string;
   setSearch: (value: string) => void;
 }) {
-  const { data, month, notify } = useWorkspace();
+  const { data, month } = useWorkspace();
   const [category, setCategory] = useState('all');
   const [status, setStatus] = useState('all');
   const [kind, setKind] = useState('all');
@@ -53,22 +52,11 @@ export function TransactionsPage({
     [data, month, category, status, kind, sort, search],
   );
 
-  function exportCSV() {
-    exportTransactions(filtered, data.categories, month);
-    notify('Your export is ready', `${filtered.length} transactions exported as CSV.`);
-  }
-
   return (
     <div className="page-content transactions-page">
       <PageHeading
         title="Every expense has a story"
         description="All your transactions, with the details that make them yours."
-        action={
-          <button className="button button-secondary" onClick={exportCSV}>
-            <Download size={17} />
-            Export CSV
-          </button>
-        }
       />
       <section className="card transactions-card">
         <div className="transaction-toolbar">

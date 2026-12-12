@@ -1,0 +1,274 @@
+/* Shared form controls: quiet surfaces with a clear focus state. */
+.form-stack label,
+.review-card label,
+.budget-category-field {
+  gap: 8px;
+  color: #d1d1d1;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+
+.form-stack input:not([type='checkbox']):not([type='radio']):not([type='color']),
+.form-stack select,
+.form-stack textarea,
+.review-card input:not([type='checkbox']):not([type='radio']):not([type='color']),
+.review-card select,
+.budget-category-trigger {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  border: 1px solid #424242;
+  border-radius: 10px;
+  background-color: #202020;
+  color: #f1f1f1;
+  font-size: 14px;
+  line-height: 1.45;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.025);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.form-stack textarea {
+  min-height: 94px;
+  resize: vertical;
+}
+.form-stack select,
+.review-card select {
+  padding-right: 38px;
+}
+.form-stack input::placeholder,
+.form-stack textarea::placeholder,
+.review-card input::placeholder {
+  color: #909090;
+  opacity: 1;
+}
+
+.form-stack
+  input:not([type='checkbox']):not([type='radio']):not([type='color']):hover:not(:disabled),
+.form-stack select:hover:not(:disabled),
+.form-stack textarea:hover:not(:disabled),
+.review-card input:hover:not(:disabled),
+.review-card select:hover:not(:disabled),
+.budget-category-trigger:hover:not(:disabled) {
+  border-color: #6a6a6a;
+}
+
+.form-stack input:not([type='checkbox']):not([type='radio']):not([type='color']):focus,
+.form-stack select:focus,
+.form-stack textarea:focus,
+.review-card input:focus,
+.review-card select:focus,
+.budget-category-trigger:focus-visible {
+  outline: none;
+  border-color: #b5b5b5;
+  background-color: #252525;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.1);
+}
+.form-stack input:disabled,
+.form-stack select:disabled,
+.form-stack textarea:disabled,
+.review-card input:disabled,
+.review-card select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.modal {
+  border-color: #393939;
+  border-radius: 18px;
+  background: #161616;
+}
+.modal-inner {
+  padding: 28px;
+}
+.modal-heading {
+  margin-bottom: 25px;
+}
+.modal-heading h2 {
+  font-size: 21px;
+  letter-spacing: -0.035em;
+}
+.modal-heading p {
+  color: #a8a8a8;
+  line-height: 1.6;
+}
+.form-stack {
+  gap: 18px;
+}
+.form-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.form-row > label {
+  min-width: 0;
+}
+.form-note,
+.input-hint {
+  color: #a7a7a7;
+  line-height: 1.55;
+}
+.modal-actions {
+  margin-top: 3px;
+  padding-top: 18px;
+}
+.modal-actions .button {
+  min-height: 42px;
+  border-radius: 9px;
+}
+
+/* The amount is a single control, rather than a field inside a field. */
+.amount-input {
+  padding: 17px 18px;
+  border: 1px solid #424242;
+  border-radius: 12px;
+  background: #1d1d1d;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.amount-input:focus-within {
+  border-color: #b5b5b5;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.1);
+}
+.amount-input > div {
+  gap: 9px;
+  margin-top: 5px;
+  color: #bdbdbd;
+}
+.form-stack .amount-input input:not([type='checkbox']):not([type='radio']):not([type='color']) {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  color: #f5f5f5;
+  font-size: 32px !important;
+  letter-spacing: -0.04em;
+  box-shadow: none;
+}
+.amount-input .input-hint {
+  margin-top: 4px;
+}
+
+/* Some fields combine an icon and an input inside one border. */
+.form-stack .input-with-icon {
+  min-height: 48px;
+  border: 1px solid #424242;
+  border-radius: 10px;
+  background: #202020;
+}
+.form-stack .input-with-icon:focus-within {
+  outline: none;
+  border-color: #b5b5b5;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.1);
+}
+.form-stack .input-with-icon input:not([type='checkbox']):not([type='radio']):not([type='color']) {
+  min-width: 0;
+  padding-left: 2px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.budget-category-options {
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 6px;
+  border-color: #424242;
+  border-radius: 10px;
+  background: #202020;
+}
+.form-stack .budget-category-option {
+  min-height: 40px;
+  border-radius: 7px;
+}
+.form-stack .budget-category-option:hover {
+  background: #303030;
+}
+.form-stack .budget-category-option input[type='radio'] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  flex: 0 0 18px;
+  padding: 0;
+  margin: 0;
+  accent-color: #dedede;
+}
+
+@media (max-width: 620px) {
+  .modal {
+    width: min(490px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+  .modal-inner {
+    padding: 22px 20px;
+  }
+  .form-stack input:not([type='checkbox']):not([type='radio']):not([type='color']),
+  .form-stack select,
+  .form-stack textarea,
+  .review-card input,
+  .review-card select {
+    font-size: 16px;
+  }
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .budget-category-options {
+    max-height: 200px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .form-stack input,
+  .form-stack select,
+  .form-stack textarea,
+  .review-card input,
+  .review-card select,
+  .budget-category-trigger,
+  .amount-input {
+    transition: none;
+  }
+}
+
+/* Keep controls with embedded actions and search filters aligned with forms. */
+.form-stack
+  .auth-password-input
+  input:not([type='checkbox']):not([type='radio']):not([type='color']) {
+  padding-right: 48px;
+}
+.search-field {
+  min-height: 44px;
+  border-color: #424242;
+  border-radius: 10px;
+  background: #202020;
+}
+.search-field:focus-within {
+  outline: none;
+  border-color: #b5b5b5;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.1);
+}
+.filter-controls select {
+  min-height: 44px;
+  border-color: #424242;
+  border-radius: 10px;
+  background-color: #202020;
+  color: #e3e3e3;
+}
+.filter-controls select:focus-visible {
+  outline: none;
+  border-color: #b5b5b5;
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.1);
+}
+.modal {
+  scrollbar-width: none;
+}
+.modal::-webkit-scrollbar {
+  display: none;
+}

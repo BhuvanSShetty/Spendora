@@ -53,8 +53,6 @@ export function Sidebar({
     { page: 'overview' as const, icon: LayoutDashboard },
     { page: 'transactions' as const, icon: ReceiptText },
     { page: 'analytics' as const, icon: BarChart3 },
-    { page: 'budgets' as const, icon: Target },
-    { page: 'loans' as const, icon: Landmark },
     { page: 'review' as const, icon: Inbox },
   ];
   return (
@@ -72,6 +70,23 @@ export function Sidebar({
             <Icon size={19} strokeWidth={1.75} />
             <span>{PAGE_TITLES[target]}</span>
             {target === 'review' && pending > 0 && <span className="nav-count">{pending}</span>}
+          </button>
+        ))}
+      </nav>
+      <span className="nav-label settings-label">PLANNING</span>
+      <nav aria-label="Planning">
+        {[
+          { page: 'budgets' as const, icon: Target },
+          { page: 'loans' as const, icon: Landmark },
+        ].map(({ page: target, icon: Icon }) => (
+          <button
+            key={target}
+            className={`nav-item ${page === target ? 'active' : ''}`}
+            aria-current={page === target ? 'page' : undefined}
+            onClick={() => navigate(target)}
+          >
+            <Icon size={19} strokeWidth={1.75} />
+            <span>{PAGE_TITLES[target]}</span>
           </button>
         ))}
       </nav>
