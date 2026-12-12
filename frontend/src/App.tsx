@@ -21,7 +21,7 @@ import {
 import type { Page, Transaction } from './types';
 import { useWorkspace } from './store/WorkspaceProvider';
 import { greetingForTime, MONTHS } from './lib/dates';
-import { PAGE_TITLES } from './components/layout/Sidebar';
+import { PAGE_TITLES, Sidebar } from './components/layout/Sidebar';
 import { LoginPage } from './components/layout/LoginPage';
 import { ExpenseModal } from './components/transactions/ExpenseModal';
 import { Modal, Toasts } from './components/ui/Shared';
@@ -220,6 +220,7 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
   const [expense, setExpense] = useState<{ existing?: Transaction } | null>(null);
   const [help, setHelp] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const searchRef = useRef<HTMLInputElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -291,6 +292,7 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
   function navigate(next: Page) {
     onNavigate(next);
     setMoreOpen(false);
+    setMobileNavOpen(false);
   }
 
   function searchSubmit(event: FormEvent) {
@@ -320,6 +322,7 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
       </a>
       <div className="workspace-shell">
         <header className="topbar">
+          <button type="button" className="mobile-nav-toggle icon-button" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}><Menu size={22} /></button>
           <div className="breadcrumb">
             <strong>{PAGE_TITLES[page]}</strong>
           </div>
@@ -530,6 +533,11 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
           <span>Account</span>
         </button>
       </nav>
+      {mobileNavOpen && (
+        <Modal title="Navigation" className="navigation-drawer" onClose={() => setMobileNavOpen(false)}>
+          <Sidebar page={page} navigate={navigate} onHelp={() => { setMobileNavOpen(false); setHelp(true); }} />
+        </Modal>
+      )}
       <Toasts />
       {expense && <ExpenseModal existing={expense.existing} onClose={() => setExpense(null)} />}
       {help && (

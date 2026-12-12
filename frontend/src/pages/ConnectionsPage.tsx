@@ -174,18 +174,6 @@ export function ConnectionsPage() {
               </div>
             </li>
           </ol>
-          <details className="shortcut-example">
-            <summary>Request fields for your Shortcut</summary>
-            <p>
-              Use “Get Contents of URL” with POST and JSON. Replace these placeholders with the
-              received message and generated values.
-            </p>
-            <pre>{`Authorization: Bearer YOUR_CAPTURE_KEY\nContent-Type: application/json\nIdempotency-Key: SAME_UUID_AS_CLIENT_EVENT_ID\n\n${JSON.stringify({ client_event_id: 'GENERATE_A_UUID_ONCE_PER_MESSAGE', sender: 'BANK_SENDER', message: 'RECEIVED_SMS_TEXT', message_received_at: 'RECEIVED_MESSAGE_TIME_IN_ISO_8601' }, null, 2)}`}</pre>
-            <p>
-              Generate the UUID once for each message. A retry must keep that same UUID, timestamp,
-              and message. Your capture key belongs in the header, never the URL.
-            </p>
-          </details>
           <a
             className="button button-secondary shortcut-install-link"
             href="https://www.icloud.com/shortcuts/369b459169e042b091f77a76cf1cb4d2"
