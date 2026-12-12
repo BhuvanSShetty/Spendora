@@ -1024,3 +1024,9 @@
 .breakdown-legend > div > span { min-width: 0; overflow-wrap: anywhere; }
 .breakdown-legend strong { flex-shrink: 0; white-space: nowrap; }
 .refund-credit-list { padding-top: 14px; }
+
+/* The category list provides the chart values without focusing individual SVG paths. */
+.donut-canvas .recharts-surface:focus,
+.donut-canvas .recharts-sector:focus {
+  outline: none;
+}
