@@ -169,7 +169,9 @@ paths:
             schema: { $ref: '#/components/schemas/CaptureInput' }
       responses:
         '201':
-          description: Persisted capture; may be linked, needs_input, or ignored
+          description: >-
+            Persisted capture. For ignored messages the status and reason are retained,
+            but the encrypted source payload is omitted.
           headers:
             Idempotent-Replay:
               schema: { type: string, enum: ['true'] }

@@ -33,10 +33,17 @@ type Result struct {
 	Transaction *domain.TransactionInput
 }
 
+func Ignored(message string) (Result, bool) {
+	if !ignoredPattern.MatchString(message) {
+		return Result{}, false
+	}
+	return Result{Status: "ignored", Reason: "non_transaction_or_unsuccessful"}, true
+}
+
 func Parse(input domain.CaptureInput, date string) Result {
 	message := input.Message
-	if ignoredPattern.MatchString(message) {
-		return Result{Status: "ignored", Reason: "non_transaction_or_unsuccessful"}
+	if result, ok := Ignored(message); ok {
+		return result
 	}
 	if futurePattern.MatchString(message) {
 		return Result{Status: "needs_input", Reason: "scheduled_or_ambiguous_payment"}

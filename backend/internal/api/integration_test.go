@@ -173,6 +173,30 @@ func TestPostgreSQLAPI(t *testing.T) {
 		if err = pool.QueryRow(ctx, `SELECT count(*) FROM transactions WHERE user_id=$1`, u.ID).Scan(&count); err != nil || count != 2 {
 			t.Fatalf("got %d transactions; want 2: %v", count, err)
 		}
+
+		ignored := domain.CaptureInput{
+			ClientEventID:     domain.NewID(),
+			Sender:            "BANK",
+			Message:           "Your OTP 123456 for purchase INR 450",
+			MessageReceivedAt: time.Now().Add(-time.Minute),
+		}
+		ignoredHeaders := map[string]string{"Idempotency-Key": ignored.ClientEventID}
+		ignoredCapture := decodeResponse[domain.Capture](t, mustCall(t, server.URL, testToken, "POST", "/v1/captures", ignored, ignoredHeaders, 201))
+		if ignoredCapture.Status != "ignored" || ignoredCapture.Reason != "non_transaction_or_unsuccessful" {
+			t.Fatalf("unexpected ignored capture: %+v", ignoredCapture)
+		}
+		var payloadMissing bool
+		var reason string
+		if err = pool.QueryRow(ctx, `SELECT encrypted_payload IS NULL, reason FROM capture_events WHERE user_id=$1 AND id=$2`, u.ID, ignoredCapture.ID).Scan(&payloadMissing, &reason); err != nil {
+			t.Fatal(err)
+		}
+		if !payloadMissing || reason != ignoredCapture.Reason {
+			t.Fatalf("ignored capture payload missing=%v reason=%q", payloadMissing, reason)
+		}
+		ignoredRetry := mustCall(t, server.URL, testToken, "POST", "/v1/captures", ignored, ignoredHeaders, 201)
+		if retry := decodeResponse[domain.Capture](t, ignoredRetry); retry.ID != ignoredCapture.ID || ignoredRetry.Header.Get("Idempotent-Replay") != "true" {
+			t.Fatal("ignored capture retry did not return the persisted receipt")
+		}
 	})
 
 	t.Run("capture_remarks_remain_in_review_and_are_scoped", func(t *testing.T) {

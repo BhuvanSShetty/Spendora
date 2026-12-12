@@ -10,16 +10,18 @@ import (
 )
 
 type fakeCaptureRepository struct {
-	allowed  bool
-	writes   int
-	prepared domain.PreparedCapture
-	err      error
+	allowed   bool
+	writes    int
+	userReads int
+	prepared  domain.PreparedCapture
+	err       error
 }
 
 func (f *fakeCaptureRepository) CanCapture(context.Context, string) (bool, error) {
 	return f.allowed, nil
 }
 func (f *fakeCaptureRepository) User(context.Context, string) (domain.User, error) {
+	f.userReads++
 	return domain.User{Timezone: "Asia/Kolkata"}, nil
 }
 func (f *fakeCaptureRepository) CaptureByID(context.Context, string, string) (domain.Capture, error) {
@@ -74,5 +76,30 @@ func TestCapturePersistenceFailureIsNotAcknowledged(t *testing.T) {
 	input := domain.CaptureInput{ClientEventID: domain.NewID(), Sender: "BANK", Message: "Debited INR 450", MessageReceivedAt: time.Now().Add(-time.Minute)}
 	if _, _, err := svc.Submit(context.Background(), domain.NewID(), "", input); err == nil {
 		t.Fatal("failed persistence acknowledged as successful")
+	}
+}
+
+func TestIgnoredCaptureIsPersistedWithoutEncryptedPayload(t *testing.T) {
+	repo := &fakeCaptureRepository{}
+	svc := NewCapture(repo, fakeEncryptor{})
+	input := domain.CaptureInput{
+		ClientEventID:     domain.NewID(),
+		Sender:            "BANK",
+		Message:           "Your OTP 123456 for purchase INR 450",
+		MessageReceivedAt: time.Now().Add(-time.Minute),
+	}
+
+	got, replay, err := svc.Submit(context.Background(), domain.NewID(), "", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replay || got.Status != "ignored" || got.ClientEventID != input.ClientEventID {
+		t.Fatalf("unexpected ignored capture: %+v, replay=%v", got, replay)
+	}
+	if repo.userReads != 1 || repo.writes != 1 {
+		t.Fatalf("ignored capture was not persisted: user reads=%d writes=%d", repo.userReads, repo.writes)
+	}
+	if repo.prepared.Status != "ignored" || repo.prepared.Reason != "non_transaction_or_unsuccessful" || repo.prepared.EncryptedPayload != nil {
+		t.Fatalf("unexpected persisted ignored-capture data: %+v", repo.prepared)
 	}
 }

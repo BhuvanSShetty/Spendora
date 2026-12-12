@@ -22,7 +22,7 @@ and provider redirects are not implemented in this version.
 | GET / POST | `/v1/capture-credentials` | List metadata/create key; creation requires access |
 | DELETE | `/v1/capture-credentials/{id}` | Revoke a key |
 | POST | `/v1/capture-tests` | Test authentication and capture entitlement |
-| POST | `/v1/captures` | Persist and parse a capture; access required |
+| POST | `/v1/captures` | Persist and parse a capture; ignored messages omit their encrypted source payload |
 | POST | `/v1/captures/{id}/remarks` | Add optional remarks to a pending capture created by the same capture key |
 | GET | `/v1/captures` | Most recent 100 capture summaries; full user token only |
 | GET | `/v1/captures/{id}` | Capture summary; full user token only |
@@ -145,11 +145,16 @@ Returns **201 after synchronous processing and commit**, not an unbacked asynchr
 acceptance. Response fields: `id`, `client_event_id`, `status`, optional `reason`,
 `transaction_id`, `received_at`. Status is `linked`, `needs_input`, or `ignored`.
 
-Retries return the original response and `Idempotent-Replay: true`. Reusing a key
-with another payload/operation returns 409. Concurrent retries are serialized.
+Messages matching the parser's ignored terms (including OTP, verification-code, and
+failed/declined wording) still return 201 and retain the capture status, reason, and
+idempotency receipt, but their encrypted source message is not stored. Other captures
+retain the encrypted source payload as before. Retries return the original response
+and `Idempotent-Replay: true`. Reusing a key with another payload/operation returns
+409. Concurrent retries are serialized.
 Separately generated alerts for the same payment still need explicit future matching;
 never merge solely on amount/date. Maximum request size is 16 KiB; message is at most
-8192 bytes. Raw source payloads are encrypted and are not returned by these APIs.
+8192 bytes. Non-ignored raw source payloads are encrypted and are not returned by
+these APIs.
 
 ## Capture remarks
 

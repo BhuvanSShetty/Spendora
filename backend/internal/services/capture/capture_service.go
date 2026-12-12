@@ -69,13 +69,16 @@ func (s *CaptureService) Submit(ctx context.Context, userID, credentialID string
 		return domain.Capture{}, false, err
 	}
 	result := parser.Parse(input, input.MessageReceivedAt.In(location).Format(time.DateOnly))
-	payload, err := json.Marshal(input)
-	if err != nil {
-		return domain.Capture{}, false, err
-	}
-	encrypted, err := s.encryptor.Encrypt(payload, userID)
-	if err != nil {
-		return domain.Capture{}, false, err
+	var encrypted []byte
+	if result.Status != "ignored" {
+		payload, err := json.Marshal(input)
+		if err != nil {
+			return domain.Capture{}, false, err
+		}
+		encrypted, err = s.encryptor.Encrypt(payload, userID)
+		if err != nil {
+			return domain.Capture{}, false, err
+		}
 	}
 	source := "android_sms"
 	if credentialID != "" {

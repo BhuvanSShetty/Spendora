@@ -139,8 +139,10 @@ repository's transaction-scoped insert function to reuse financial reference val
 Concurrent retries serialize on the same user/event key. An accepted result follows commit.
 
 Unsupported messages remain `needs_input`; OTP and failed-payment messages are
-`ignored`. Those messages do not become expenses. A later capture-resolution feature
-will support correction and explicit linking of separate alerts for one transaction.
+`ignored`. Those messages do not become expenses their capture status, reason, and
+idempotency receipt remain stored, but their encrypted source payload is omitted.
+A later capture-resolution feature will support correction and explicit linking of
+separate alerts for one transaction.
 
 ## Tenant ownership
 
