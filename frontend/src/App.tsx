@@ -316,7 +316,9 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
         className="skip-link"
         onClick={(event) => {
           event.preventDefault();
-          document.getElementById('main-content')?.focus();
+          const main = document.getElementById('main-content');
+          main?.classList.add('skip-link-target');
+          main?.focus();
         }}
       >
         Skip to content
@@ -400,7 +402,16 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
             </button>
           </div>
         </div>
-        <main id="main-content" tabIndex={-1} aria-busy={busy}>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          aria-busy={busy}
+          onBlur={(event) => {
+            if (event.target === event.currentTarget) {
+              event.currentTarget.classList.remove('skip-link-target');
+            }
+          }}
+        >
           {page === 'overview' && (
             <OverviewPage navigate={navigate} onEdit={(existing) => setExpense({ existing })} />
           )}

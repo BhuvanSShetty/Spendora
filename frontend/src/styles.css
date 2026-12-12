@@ -3258,7 +3258,7 @@ select option {
 
 /* Keep programmatic dialog focus from drawing the browser's blue outline across the page. */
 main:focus, dialog.modal:focus { outline: none; }
-main:focus-visible > .page-content > .page-heading { outline: 2px solid var(--focus); outline-offset: 6px; border-radius: 4px; }
+main.skip-link-target:focus-visible > .page-content > .page-heading { outline: 2px solid var(--focus); outline-offset: 6px; border-radius: 4px; }
 .budget-setup-mobile, .capture-key-mobile { display: none; }
 .connections-page, .connections-page > *, .connection-grid > *, .shortcut-example { min-width: 0; }
 .shortcut-example pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }

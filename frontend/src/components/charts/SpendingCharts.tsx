@@ -207,7 +207,7 @@ export function CategoryBreakdown({
   rangeControl?: ReactNode;
   rangeDescription?: string;
 }) {
-  const { groups, positive, credits, net, positiveTotal } = categorySpending(
+  const { positive, credits, net, positiveTotal } = categorySpending(
     transactions,
     categories,
   );
@@ -215,13 +215,6 @@ export function CategoryBreakdown({
     ...group,
     value: Number(group.amountMinor) / 100,
   }));
-  const usedCategoryIds = new Set(groups.map((group) => group.id));
-  const zeroSpending = [
-    ...groups.filter((group) => group.amountMinor === 0n),
-    ...categories
-      .filter((category) => !usedCategoryIds.has(category.id))
-      .map((category) => ({ ...category, amountMinor: 0n, count: 0 })),
-  ];
   return (
     <section className="card breakdown-card">
       <CardHeading
@@ -234,7 +227,7 @@ export function CategoryBreakdown({
         }
         action={rangeControl}
       />
-      {!groups.length && !categories.length ? (
+      {!positive.length && !credits.length ? (
         <EmptyState
           title="Your picture starts here"
           description="Add an expense to see your category breakdown."
@@ -307,19 +300,6 @@ export function CategoryBreakdown({
                   <span>
                     <i style={{ backgroundColor: displayColor(group.color) }} />
                     {group.name} · net refund
-                  </span>
-                  <strong>{formatMoney(group.amountMinor)}</strong>
-                </div>
-              ))}
-            </div>
-          )}
-          {zeroSpending.length > 0 && (
-            <div className="breakdown-legend refund-credit-list" aria-label="Categories with no net spending">
-              {zeroSpending.map((group) => (
-                <div key={group.id}>
-                  <span>
-                    <i style={{ backgroundColor: displayColor(group.color) }} />
-                    {group.name}
                   </span>
                   <strong>{formatMoney(group.amountMinor)}</strong>
                 </div>
