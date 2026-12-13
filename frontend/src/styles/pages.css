@@ -398,15 +398,9 @@
   font-size: 14px;
 }
 
-.review-card label:has(.optional)  {
-  position: relative;
-}
-
-.review-card label > .optional  {
-  position: absolute;
-  top: 0;
-  left: 65px;
+.review-field-label .optional  {
   font-size: 12px;
+  margin-left: 4px;
 }
 
 .review-card-actions  {

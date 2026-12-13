@@ -104,7 +104,7 @@ export function ReviewCard({
         </p>
       )}
       <label>
-        Bank or account <span className="optional">optional</span>
+        <span className="review-field-label">Bank or account <span className="optional">optional</span></span>
         <select
           value={accountId}
           disabled={isSaving}
@@ -123,7 +123,7 @@ export function ReviewCard({
         </p>
       )}
       <label>
-        Remarks <span className="optional">optional</span>
+        <span className="review-field-label">Remarks <span className="optional">optional</span></span>
         <input
           placeholder="What was it for?"
           value={remarks}
