@@ -10,7 +10,6 @@ import (
 	"syscall"
 	"time"
 	_ "time/tzdata"
-
 	"expensetracker/internal/api"
 	"expensetracker/internal/config"
 	"expensetracker/internal/database"
@@ -24,7 +23,9 @@ func main() {
 		return
 	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	if err := run(logger); err != nil {
+	if err := run(logger); 
+	err != nil 
+	{
 		logger.Error("server stopped", "reason", err.Error())
 		os.Exit(1)
 	}

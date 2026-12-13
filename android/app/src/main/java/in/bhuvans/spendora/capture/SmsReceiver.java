@@ -35,6 +35,7 @@ public final class SmsReceiver extends BroadcastReceiver {
             String message = body.toString();
             MessageFilter.Decision decision = MessageFilter.check(message);
             if (decision == MessageFilter.Decision.NO_AMOUNT) { DiagnosticLog.record(context, "Skipped: no supported currency amount."); return; }
+            if (decision == MessageFilter.Decision.NO_TRANSACTION) { DiagnosticLog.record(context, "Skipped: no supported transaction wording."); return; }
             if (decision == MessageFilter.Decision.EXCLUDED) { DiagnosticLog.record(context, "Skipped: possible OTP or failed alert."); return; }
             if (sender.getBytes(StandardCharsets.UTF_8).length > 100 || message.getBytes(StandardCharsets.UTF_8).length > 8192) {
                 DiagnosticLog.record(context, "Skipped: SMS sender or message exceeds the API limit."); return;
