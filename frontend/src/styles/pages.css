@@ -1206,9 +1206,9 @@
   .capture-section-header h2 { font-size: 18px; }
   .capture-section-total { display: none; }
   .capture-message-list { padding: 12px; }
-  .capture-message-overview { flex-wrap: wrap; gap: 12px; padding: 15px; }
+  .capture-message-overview { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: start; gap: 12px; padding: 15px; }
   .capture-message-symbol { width: 36px; height: 36px; }
-  .capture-view-button { margin-left: 48px; }
+  .capture-view-button { grid-column: 2; justify-self: start; min-height: 44px; }
   .capture-message-detail { padding: 0 15px 15px; }
   .capture-detail-footer { align-items: flex-start; flex-direction: column; }
   .capture-privacy { padding: 0 16px 18px; }
