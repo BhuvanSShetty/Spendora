@@ -1082,6 +1082,24 @@ select {
   min-width:0
 }
 
+.donut-group {
+  min-width:0
+}
+
+.donut-tooltip-slot {
+  min-height:48px;
+  padding:0 12px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  overflow-wrap:anywhere
+}
+
+.donut-tooltip-slot .recharts-tooltip-wrapper {
+  max-width:100%;
+  pointer-events:none
+}
+
 .donut-label {
   position:absolute;
   inset:0;

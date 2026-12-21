@@ -207,6 +207,7 @@ export function CategoryBreakdown({
   rangeControl?: ReactNode;
   rangeDescription?: string;
 }) {
+  const [tooltipTarget, setTooltipTarget] = useState<HTMLDivElement | null>(null);
   const { positive, credits, net, positiveTotal } = categorySpending(
     transactions,
     categories,
@@ -236,44 +237,55 @@ export function CategoryBreakdown({
         <>
           {slices.length ? (
             <>
-              <div
-                className="donut-canvas"
-                role="img"
-                aria-label="Net expense distribution by category"
-              >
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart accessibilityLayer={false}>
-                    <Pie
-                      data={slices}
-                      dataKey="value"
-                      nameKey="name"
-                      innerRadius={75}
-                      outerRadius={99}
-                      paddingAngle={0}
-                      stroke="none"
-                      startAngle={90}
-                      endAngle={-270}
-                      isAnimationActive={false}
-                    >
-                      {slices.map((slice) => (
-                        <Cell key={slice.id} fill={displayColor(slice.color)} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(value) => formatMoney(Math.round(Number(value) * 100))}
-                      contentStyle={tooltipContentStyle}
-                      itemStyle={tooltipTextStyle}
-                      labelStyle={tooltipTextStyle}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="donut-label">
-                  <span>{credits.length ? 'Positive spending' : 'Net spending'}</span>
-                  <strong>{formatMoney(positiveTotal)}</strong>
-                  <small>
-                    {positive.length} {positive.length === 1 ? 'category' : 'categories'}
-                  </small>
+              <div className="donut-group">
+                <div
+                  className="donut-canvas"
+                  role="img"
+                  aria-label="Net expense distribution by category"
+                >
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart accessibilityLayer={false}>
+                      <Pie
+                        data={slices}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={75}
+                        outerRadius={99}
+                        paddingAngle={0}
+                        stroke="none"
+                        startAngle={90}
+                        endAngle={-270}
+                        isAnimationActive={false}
+                      >
+                        {slices.map((slice) => (
+                          <Cell key={slice.id} fill={displayColor(slice.color)} />
+                        ))}
+                      </Pie>
+                      {tooltipTarget && (
+                        <Tooltip
+                          portal={tooltipTarget}
+                          formatter={(value) => formatMoney(Math.round(Number(value) * 100))}
+                          contentStyle={{
+                            ...tooltipContentStyle,
+                            whiteSpace: 'normal',
+                            overflowWrap: 'anywhere',
+                            textAlign: 'center',
+                          }}
+                          itemStyle={tooltipTextStyle}
+                          labelStyle={tooltipTextStyle}
+                        />
+                      )}
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="donut-label">
+                    <span>{credits.length ? 'Positive spending' : 'Net spending'}</span>
+                    <strong>{formatMoney(positiveTotal)}</strong>
+                    <small>
+                      {positive.length} {positive.length === 1 ? 'category' : 'categories'}
+                    </small>
+                  </div>
                 </div>
+                <div className="donut-tooltip-slot" ref={setTooltipTarget} />
               </div>
               <div className="breakdown-legend">
                 {slices.map((slice) => (
