@@ -818,9 +818,10 @@
   min-width: 0;
   margin: 0;
   color: #bdbdbd;
-  font-size: 16px;
+  font-size: 24px;
   letter-spacing: -0.015em;
-  line-height: 1.4;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 .workspace-greeting strong {
   color: #f0f0f0;
@@ -833,7 +834,7 @@
     gap: 15px;
   }
   .workspace-greeting {
-    font-size: 15px;
+    font-size: 22px;
   }
 }
 
