@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	users "expensetracker/internal/services/user"
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -48,6 +49,7 @@ func FromEnvironment(ctx context.Context, logger *slog.Logger) (users.PhotoStora
 }
 
 func (s *Store) Put(ctx context.Context, key string, data []byte, contentType string) error {
+	started := time.Now()
 	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket: aws.String(s.bucket), Key: aws.String(key), Body: bytes.NewReader(data),
 		ContentType: aws.String(contentType),
@@ -56,7 +58,8 @@ func (s *Store) Put(ctx context.Context, key string, data []byte, contentType st
 		status, _ := storageHTTPStatus(err)
 		s.logger.WarnContext(ctx, "profile photo storage upload failed",
 			"storage_http_status", status, "failure_kind", storageFailureKind(err, status),
-			"error_types", storageErrorTypes(err))
+			"error_types", storageErrorTypes(err), "elapsed_ms", time.Since(started).Milliseconds(),
+			"request_deadline_reached", errors.Is(ctx.Err(), context.DeadlineExceeded))
 	}
 	return err
 }

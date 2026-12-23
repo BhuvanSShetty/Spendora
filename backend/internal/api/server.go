@@ -147,10 +147,24 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 			w.WriteHeader(204)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		timeout := requestTimeout(r.Method, r.URL.Path)
+		if timeout == photoUploadTimeout {
+			// Allow the photo response to be written after a longer storage upload.
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(timeout + 5*time.Second))
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+const photoUploadTimeout = 25 * time.Second
+
+func requestTimeout(method, path string) time.Duration {
+	if method == http.MethodPut && path == "/v1/me/photo" {
+		return photoUploadTimeout
+	}
+	return 10 * time.Second
 }
 
 type rateEntry struct {
