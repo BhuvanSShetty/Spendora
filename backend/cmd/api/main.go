@@ -59,9 +59,14 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	photos, err := photostorage.FromEnvironment(ctx)
+	photos, err := photostorage.FromEnvironment(ctx, logger)
 	if err != nil {
 		return err
+	}
+	if photos == nil {
+		logger.Info("profile photo storage is disabled")
+	} else {
+		logger.Info("profile photo storage initialized")
 	}
 	application := api.New(cfg, db, cipher, logger, localID, photos)
 	go application.RunReminderScheduler(ctx, logger)

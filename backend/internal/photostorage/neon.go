@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -18,10 +20,11 @@ import (
 type Store struct {
 	client *s3.Client
 	bucket string
+	logger *slog.Logger
 }
 
 // FromEnvironment leaves photo storage disabled when it has not been configured.
-func FromEnvironment(ctx context.Context) (users.PhotoStorage, error) {
+func FromEnvironment(ctx context.Context, logger *slog.Logger) (users.PhotoStorage, error) {
 	bucket := strings.TrimSpace(os.Getenv("NEON_PHOTO_BUCKET"))
 	endpoint := strings.TrimSpace(os.Getenv("NEON_PHOTO_ENDPOINT"))
 	region := strings.TrimSpace(os.Getenv("NEON_PHOTO_REGION"))
@@ -39,7 +42,7 @@ func FromEnvironment(ctx context.Context) (users.PhotoStorage, error) {
 		options.BaseEndpoint = aws.String(endpoint)
 		options.UsePathStyle = true
 	})
-	return &Store{client: client, bucket: bucket}, nil
+	return &Store{client: client, bucket: bucket, logger: logger}, nil
 }
 
 func (s *Store) Put(ctx context.Context, key string, data []byte, contentType string) error {
@@ -47,7 +50,20 @@ func (s *Store) Put(ctx context.Context, key string, data []byte, contentType st
 		Bucket: aws.String(s.bucket), Key: aws.String(key), Body: bytes.NewReader(data),
 		ContentType: aws.String(contentType),
 	})
+	if err != nil && s.logger != nil {
+		status, _ := storageHTTPStatus(err)
+		s.logger.WarnContext(ctx, "profile photo storage upload failed", "storage_http_status", status, "error_type", fmt.Sprintf("%T", err))
+	}
 	return err
+}
+
+// storageHTTPStatus extracts the response status without logging request details.
+func storageHTTPStatus(err error) (int, bool) {
+	var response interface{ HTTPStatusCode() int }
+	if errors.As(err, &response) {
+		return response.HTTPStatusCode(), true
+	}
+	return 0, false
 }
 
 func (s *Store) Get(ctx context.Context, key string) ([]byte, string, error) {
