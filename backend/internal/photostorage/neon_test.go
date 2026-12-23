@@ -9,6 +9,27 @@ import (
 	"testing"
 )
 
+func TestPhotoSettings(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		want [3]string
+	}{
+		{"s3 aliases", map[string]string{"NEON_PHOTO_BUCKET": " photos ", "AWS_ENDPOINT_URL_S3": " https://storage.example ", "AWS_REGION": "us-east-2"}, [3]string{"photos", "https://storage.example", "us-east-2"}},
+		{"photo settings take precedence", map[string]string{"NEON_PHOTO_BUCKET": "photos", "NEON_PHOTO_ENDPOINT": "https://photo.example", "NEON_PHOTO_REGION": "region-a", "AWS_ENDPOINT_URL_S3": "https://other.example", "AWS_REGION": "region-b"}, [3]string{"photos", "https://photo.example", "region-a"}},
+		{"unrelated s3 settings do not enable photos", map[string]string{"AWS_ENDPOINT_URL_S3": "https://storage.example", "AWS_REGION": "us-east-2"}, [3]string{}},
+		{"incomplete photo settings remain incomplete", map[string]string{"NEON_PHOTO_BUCKET": "photos"}, [3]string{"photos", "", ""}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bucket, endpoint, region := photoSettings(func(key string) string { return tc.env[key] })
+			if got := [3]string{bucket, endpoint, region}; got != tc.want {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 type testStatusError int
 
 func (e testStatusError) Error() string       { return "storage response" }

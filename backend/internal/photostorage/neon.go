@@ -28,9 +28,7 @@ type Store struct {
 
 // FromEnvironment leaves photo storage disabled when it has not been configured.
 func FromEnvironment(ctx context.Context, logger *slog.Logger) (users.PhotoStorage, error) {
-	bucket := strings.TrimSpace(os.Getenv("NEON_PHOTO_BUCKET"))
-	endpoint := strings.TrimSpace(os.Getenv("NEON_PHOTO_ENDPOINT"))
-	region := strings.TrimSpace(os.Getenv("NEON_PHOTO_REGION"))
+	bucket, endpoint, region := photoSettings(os.Getenv)
 	if bucket == "" && endpoint == "" && region == "" {
 		return nil, nil
 	}
@@ -46,6 +44,24 @@ func FromEnvironment(ctx context.Context, logger *slog.Logger) (users.PhotoStora
 		options.UsePathStyle = true
 	})
 	return &Store{client: client, bucket: bucket, logger: logger}, nil
+}
+
+// Dedicated photo settings take precedence over the standard S3 aliases.
+func photoSettings(getenv func(string) string) (bucket, endpoint, region string) {
+	value := func(key string) string { return strings.TrimSpace(getenv(key)) }
+	bucket = value("NEON_PHOTO_BUCKET")
+	endpoint = value("NEON_PHOTO_ENDPOINT")
+	region = value("NEON_PHOTO_REGION")
+	if bucket == "" && endpoint == "" && region == "" {
+		return
+	}
+	if endpoint == "" {
+		endpoint = value("AWS_ENDPOINT_URL_S3")
+	}
+	if region == "" {
+		region = value("AWS_REGION")
+	}
+	return
 }
 
 func (s *Store) Put(ctx context.Context, key string, data []byte, contentType string) error {

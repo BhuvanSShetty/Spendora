@@ -11,9 +11,9 @@ The feature is off by default. To enable it, the API needs an existing Neon Obje
 | Variable | Value |
 | --- | --- |
 | `NEON_PHOTO_BUCKET` | Bucket name |
-| `NEON_PHOTO_ENDPOINT` | Neon S3-compatible endpoint for the bucket |
-| `NEON_PHOTO_REGION` | Region for the bucket |
+| `NEON_PHOTO_ENDPOINT` or `AWS_ENDPOINT_URL_S3` | Neon S3-compatible endpoint for the bucket |
+| `NEON_PHOTO_REGION` or `AWS_REGION` | Region for the bucket |
 
-The storage client uses the runtime's standard AWS SDK configuration. All three values must be set together. The database migration runs with the application's existing migrations. Until storage is configured, the photo control remains disabled.
+The photo-specific endpoint and region take precedence when both names are set. The bucket and an endpoint and region must be set together. Standard S3 settings alone do not enable photos. The database migration runs with the application's existing migrations. Until storage is configured, the photo control remains disabled.
 
 The API replaces or removes the database reference before attempting to delete the previous object. A failed cleanup can leave an unreferenced object in storage.
