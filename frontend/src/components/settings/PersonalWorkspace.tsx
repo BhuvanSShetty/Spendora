@@ -2,13 +2,16 @@ import { SetupProgress } from './SetupProgress';
 import type { GuidedEditor } from '../../lib/setup';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { LogOut, Pencil } from 'lucide-react';
+import { Camera, LogOut, Pencil } from 'lucide-react';
 import { useWorkspace } from '../../store/WorkspaceProvider';
 import { Badge, CardHeading, Modal } from '../ui/Shared';
+import { AvatarContent } from '../ui/ProfileAvatar';
+import { ProfilePhotoEditor } from './ProfilePhotoEditor';
 
 export function PersonalWorkspace() {
-  const { data, disconnect, connectedAt } = useWorkspace();
+  const { data, photoUrl, disconnect, connectedAt } = useWorkspace();
   const [editing, setEditing] = useState(false);
+  const [editingPhoto, setEditingPhoto] = useState(false);
   const displayName = data.profile.name || 'Your workspace';
 
   return (
@@ -28,14 +31,20 @@ export function PersonalWorkspace() {
         }
       />
       <div className="settings-profile">
-        <span className="large-avatar" aria-hidden="true">
-          {Array.from(displayName)[0].toUpperCase()}
+        <span className="large-avatar photo-avatar" aria-hidden="true">
+          <AvatarContent name={displayName} photoUrl={photoUrl} />
         </span>
         <div>
           <h3>{displayName}</h3>
           <p>Connected personal account</p>
         </div>
         <Badge tone="green">Connected</Badge>
+      </div>
+      <div className="profile-photo-controls">
+        <button type="button" className="button button-secondary small-button" disabled={!data.profile.photoStorageEnabled} onClick={() => setEditingPhoto(true)}>
+          <Camera size={15} aria-hidden="true" /> {data.profile.photoVersion ? 'Change photo' : 'Add photo'}
+        </button>
+        {!data.profile.photoStorageEnabled && <small>Profile photo storage is not configured yet.</small>}
       </div>
       <dl className="settings-details">
         <div>
@@ -62,6 +71,7 @@ export function PersonalWorkspace() {
       {editing && (
         <DisplayNameEditor initialName={data.profile.name} onClose={() => setEditing(false)} />
       )}
+      {editingPhoto && <ProfilePhotoEditor onClose={() => setEditingPhoto(false)} />}
     </section>
   );
 }

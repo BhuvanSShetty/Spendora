@@ -5,6 +5,7 @@ import (
 	"expensetracker/internal/api"
 	"expensetracker/internal/config"
 	"expensetracker/internal/database"
+	"expensetracker/internal/photostorage"
 	store "expensetracker/internal/repositories"
 	"expensetracker/internal/secure"
 	"log/slog"
@@ -58,7 +59,11 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	application := api.New(cfg, db, cipher, logger, localID)
+	photos, err := photostorage.FromEnvironment(ctx)
+	if err != nil {
+		return err
+	}
+	application := api.New(cfg, db, cipher, logger, localID, photos)
 	go application.RunReminderScheduler(ctx, logger)
 	go runRenderSelfPing(ctx, logger)
 	handler := application.Handler()

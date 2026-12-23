@@ -26,11 +26,12 @@ const emptyWorkspace: WorkspaceData = {
   budgets: [],
   credentials: [],
   captures: [],
-  profile: { name: '', timezone: '', captureEnabled: false },
+  profile: { name: '', timezone: '', captureEnabled: false, photoVersion: 0, photoStorageEnabled: false },
 };
 
 interface WorkspaceContextValue {
   data: WorkspaceData;
+  photoUrl: string;
   density: Density;
   setDensity: (density: Density) => void;
   reminderApi: Pick<
@@ -62,6 +63,7 @@ interface WorkspaceContextValue {
   disconnect: () => Promise<void>;
   refresh: () => Promise<void>;
   setDisplayName: (name: string) => Promise<void>;
+  setProfilePhoto: (photo: Blob | null) => Promise<void>;
   saveTransaction: (draft: TransactionDraft, existing?: Transaction) => Promise<void>;
   deleteTransaction: (transaction: Transaction) => Promise<void>;
   confirmTransaction: (
@@ -107,12 +109,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [connectedAt, setConnectedAt] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [photoUrl, setPhotoUrl] = useState('');
 
   // Refs track ongoing requests without triggering a render.
   const client = useRef<ApiClient | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const monthRequestId = useRef(0);
   const nameRevision = useRef(0);
+  const photoRevision = useRef(0);
 
   const workspace = useQuery({
     queryKey: workspaceKey,
@@ -126,6 +130,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   });
 
   const data = workspace.data ?? emptyWorkspace;
+
+  useEffect(() => {
+    let active = true;
+    let url = '';
+    setPhotoUrl('');
+    const api = client.current;
+    if (signedIn && data.profile.photoVersion && api) {
+      void api.getProfilePhoto().then((photo) => {
+        if (!active) return;
+        url = URL.createObjectURL(photo);
+        setPhotoUrl(url);
+      }).catch(() => { /* Keep the initials visible if the image cannot be loaded. */ });
+    }
+    return () => {
+      active = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [signedIn, sessionId, data.profile.photoVersion]);
 
   function setData(update: WorkspaceData | ((current: WorkspaceData) => WorkspaceData)) {
     queryClient.setQueryData<WorkspaceData>(workspaceKey, (current) =>
@@ -298,6 +320,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (!api) return;
     setBusy(true);
     const revision = nameRevision.current;
+    const photoRevisionAtStart = photoRevision.current;
     try {
       await queryClient.cancelQueries({ queryKey: workspaceKey });
       const next = await queryClient.fetchQuery({
@@ -307,11 +330,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       });
       if (client.current === api) {
         const keepSavedName = revision !== nameRevision.current;
-        setData((current) =>
-          keepSavedName
-            ? { ...next, profile: { ...next.profile, name: current.profile.name } }
-            : next,
-        );
+        const keepSavedPhoto = photoRevisionAtStart !== photoRevision.current;
+        setData((current) => ({
+          ...next,
+          profile: {
+            ...next.profile,
+            ...(keepSavedName ? { name: current.profile.name } : {}),
+            ...(keepSavedPhoto ? { photoVersion: current.profile.photoVersion } : {}),
+          },
+        }));
         queryClient.removeQueries({ queryKey: ['budgets', sessionId] });
         void queryClient.invalidateQueries({ queryKey: ['loans', sessionId] });
         void queryClient.invalidateQueries({ queryKey: ['reminders', sessionId] });
@@ -334,6 +361,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       profile: { ...current.profile, name: saved },
     }));
     notify('Display name updated');
+  }
+
+  async function setProfilePhoto(photo: Blob | null) {
+    const api = client.current;
+    if (!api) throw new Error('Sign in to your workspace first.');
+    const version = photo ? await api.saveProfilePhoto(photo) : await api.removeProfilePhoto();
+    if (client.current !== api) return;
+    photoRevision.current++;
+    await updateWorkspace((current) => ({
+      ...current, profile: { ...current.profile, photoVersion: version },
+    }));
+    notify(photo ? 'Profile photo updated' : 'Profile photo removed');
   }
 
   async function saveTransaction(draft: TransactionDraft, existing?: Transaction) {
@@ -592,6 +631,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     <WorkspaceContext.Provider
       value={{
         data,
+        photoUrl,
         density,
         setDensity,
         reminderApi: client.current,
@@ -613,6 +653,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         disconnect,
         refresh,
         setDisplayName,
+        setProfilePhoto,
         saveTransaction,
         deleteTransaction,
         confirmTransaction,

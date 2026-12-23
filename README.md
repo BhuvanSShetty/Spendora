@@ -232,5 +232,6 @@ The backend test commands use Docker. See the [frontend README](frontend/README.
 
 - [Android companion](android/README.md) explains setup, SMS permissions, message filtering, and builds. The repository includes a [v1 debug APK](apk/v1/Spendora-Capture.apk).
 - [iOS Shortcuts setup](shortcuts/README.md) explains capture-key setup and the request flow.
+- [Profile photos](docs/profile-photos.md) describes optional Neon Object Storage setup.
 - Review reminders use Resend and the verified email address on the user's account. Configure the reminder time and timezone in Settings.
 - [AWS](docs/hosting-aws.md), [Render](docs/hosting-render.md), and [Vercel](docs/hosting-vercel.md) guides describe deployment options. Check the authentication configuration above when using password mode; some deployment examples use an external identity provider.

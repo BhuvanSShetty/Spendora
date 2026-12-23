@@ -26,6 +26,7 @@ import { PAGE_TITLES, Sidebar } from './components/layout/Sidebar';
 import { LoginPage } from './components/layout/LoginPage';
 import { ExpenseModal } from './components/transactions/ExpenseModal';
 import { Modal, Toasts } from './components/ui/Shared';
+import { AvatarContent } from './components/ui/ProfileAvatar';
 import { OverviewPage } from './pages/OverviewPage';
 import { TransactionsPage } from './pages/TransactionsPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
@@ -216,7 +217,7 @@ function WorkspaceGreeting({ name, timeZone }: { name: string; timeZone: string 
 }
 
 function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) => void }) {
-  const { data, month, setMonth, busy, refresh, notify } = useWorkspace();
+  const { data, photoUrl, month, setMonth, busy, refresh, notify } = useWorkspace();
   const [search, setSearch] = useState('');
   const [expense, setExpense] = useState<{ existing?: Transaction } | null>(null);
   const [help, setHelp] = useState(false);
@@ -350,11 +351,11 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
               {pending > 0 && <span />}
             </button>
             <button
-              className="topbar-avatar"
+              className="topbar-avatar photo-avatar"
               onClick={() => navigate('settings')}
               aria-label="Open profile settings"
             >
-              {Array.from(data.profile.name || 'Your workspace')[0].toUpperCase()}
+              <AvatarContent name={data.profile.name} photoUrl={photoUrl} />
             </button>
           </div>
         </header>
@@ -540,8 +541,8 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
           aria-label="Open profile settings"
           onClick={() => navigate('settings')}
         >
-          <span className="dock-profile-avatar">
-            {Array.from(data.profile.name || 'Your workspace')[0].toUpperCase()}
+          <span className="dock-profile-avatar photo-avatar" aria-hidden="true">
+            <AvatarContent name={data.profile.name} photoUrl={photoUrl} />
           </span>
           <span>Account</span>
         </button>

@@ -1,0 +1,72 @@
+// Package photostorage stores profile images in a Neon S3-compatible bucket.
+package photostorage
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"os"
+	"strings"
+
+	users "expensetracker/internal/services/user"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+)
+
+type Store struct {
+	client *s3.Client
+	bucket string
+}
+
+// FromEnvironment leaves photo storage disabled when it has not been configured.
+func FromEnvironment(ctx context.Context) (users.PhotoStorage, error) {
+	bucket := strings.TrimSpace(os.Getenv("NEON_PHOTO_BUCKET"))
+	endpoint := strings.TrimSpace(os.Getenv("NEON_PHOTO_ENDPOINT"))
+	region := strings.TrimSpace(os.Getenv("NEON_PHOTO_REGION"))
+	if bucket == "" && endpoint == "" && region == "" {
+		return nil, nil
+	}
+	if bucket == "" || endpoint == "" || region == "" {
+		return nil, errors.New("profile photo storage configuration is incomplete")
+	}
+	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(region))
+	if err != nil {
+		return nil, errors.New("could not initialize profile photo storage")
+	}
+	client := s3.NewFromConfig(cfg, func(options *s3.Options) {
+		options.BaseEndpoint = aws.String(endpoint)
+		options.UsePathStyle = true
+	})
+	return &Store{client: client, bucket: bucket}, nil
+}
+
+func (s *Store) Put(ctx context.Context, key string, data []byte, contentType string) error {
+	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+		Bucket: aws.String(s.bucket), Key: aws.String(key), Body: bytes.NewReader(data),
+		ContentType: aws.String(contentType),
+	})
+	return err
+}
+
+func (s *Store) Get(ctx context.Context, key string) ([]byte, string, error) {
+	object, err := s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
+	if err != nil {
+		return nil, "", err
+	}
+	defer object.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(object.Body, users.MaxPhotoBytes+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(data) > users.MaxPhotoBytes {
+		return nil, "", errors.New("profile photo exceeds size limit")
+	}
+	return data, aws.ToString(object.ContentType), nil
+}
+
+func (s *Store) Delete(ctx context.Context, key string) error {
+	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key)})
+	return err
+}

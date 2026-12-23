@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { Page } from '../../types';
 import { useWorkspace } from '../../store/WorkspaceProvider';
+import { AvatarContent } from '../ui/ProfileAvatar';
 
 export const PAGE_TITLES: Record<Page, string> = {
   overview: 'Overview',
@@ -46,7 +47,7 @@ export function Sidebar({
   navigate: (page: Page) => void;
   onHelp: () => void;
 }) {
-  const { data } = useWorkspace();
+  const { data, photoUrl } = useWorkspace();
   const displayName = data.profile.name || 'Your workspace';
   const pending = data.transactions.filter((item) => item.reviewStatus === 'needs_review').length;
   const links = [
@@ -115,7 +116,7 @@ export function Sidebar({
           <span>Help & keyboard shortcuts</span>
         </button>
         <button className="profile-button" onClick={() => navigate('settings')}>
-          <span className="profile-avatar">{Array.from(displayName)[0].toUpperCase()}</span>
+          <span className="profile-avatar photo-avatar" aria-hidden="true"><AvatarContent name={displayName} photoUrl={photoUrl} /></span>
           <span>
             <strong>{displayName}</strong>
             <small>Personal account</small>

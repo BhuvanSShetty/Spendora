@@ -46,10 +46,10 @@ type Server struct {
 	reminderWake chan struct{}
 }
 
-func New(c config.Config, db *store.Store, cipher *secure.Cipher, logger *slog.Logger, localUserID string) *Server {
+func New(c config.Config, db *store.Store, cipher *secure.Cipher, logger *slog.Logger, localUserID string, photos ...usersservice.PhotoStorage) *Server {
 	responses := httpx.NewResponder(logger)
 	captures := capturesservice.NewCapture(db, cipher)
-	users := usersservice.NewUsers(db)
+	users := usersservice.NewUsers(db, photos...)
 	categories := categoriesservice.NewCategories(db)
 	accounts := accountsservice.NewAccounts(db)
 	credentials := capturecredentialsservice.NewCaptureCredentials(db, captures)

@@ -13,12 +13,21 @@ type UserRepository interface {
 	User(context.Context, string) (domain.User, error)
 	SetDisplayName(context.Context, string, string) (domain.User, error)
 	Identity(context.Context, string, string) (domain.User, error)
+	PhotoKey(context.Context, string) (string, error)
+	SwapPhotoKey(context.Context, string, string) (string, int64, error)
 }
 
-type UserService struct{ repository UserRepository }
+type UserService struct {
+	repository UserRepository
+	photos     PhotoStorage
+}
 
-func NewUsers(repository UserRepository) *UserService {
-	return &UserService{repository: repository}
+func NewUsers(repository UserRepository, photos ...PhotoStorage) *UserService {
+	service := &UserService{repository: repository}
+	if len(photos) > 0 {
+		service.photos = photos[0]
+	}
+	return service
 }
 
 func (s *UserService) Identity(ctx context.Context, issuer, subject string) (domain.User, error) {

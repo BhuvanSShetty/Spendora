@@ -147,7 +147,7 @@ export class ApiClient {
     }
   }
 
-  private async request<T>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
+  private async request<T>(path: string, init: RequestInit = {}, retried = false, responseType: 'json' | 'blob' = 'json'): Promise<T> {
     const controller = new AbortController();
     const abort = () => controller.abort();
     if (init.signal?.aborted) abort();
@@ -170,7 +170,7 @@ export class ApiClient {
         });
         this.token = await this.refreshing;
         saveMobileAccessToken(this.token);
-        return await this.request<T>(path, init, true);
+        return await this.request<T>(path, init, true, responseType);
       }
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
@@ -181,6 +181,7 @@ export class ApiClient {
         throw new ApiError(response.status, message);
       }
       if (response.status === 204) return undefined as T;
+      if (responseType === 'blob') return (await response.blob()) as T;
       return (await response.json()) as T;
     } catch (error) {
       if (error instanceof ApiError) throw error;
@@ -298,8 +299,8 @@ export class ApiClient {
     const [profile, categoryData, accountData, credentials, budgets, captureData, transactions] =
       await Promise.all([
         this.request<{
-          user: { display_name: string; email?: string; timezone: string };
-          capabilities: { automatic_capture: boolean };
+          user: { display_name: string; email?: string; timezone: string; photo_version?: number };
+          capabilities: { automatic_capture: boolean; profile_photos?: boolean };
         }>('/v1/me'),
         this.request<{ items: Category[] }>('/v1/categories'),
         this.request<{ items: RecordJSON[] }>('/v1/accounts'),
@@ -331,8 +332,26 @@ export class ApiClient {
         email: profile.user.email,
         timezone: profile.user.timezone,
         captureEnabled: profile.capabilities.automatic_capture,
+        photoVersion: profile.user.photo_version || 0,
+        photoStorageEnabled: !!profile.capabilities.profile_photos,
       },
     };
+  }
+
+  getProfilePhoto() {
+    return this.request<Blob>('/v1/me/photo', {}, false, 'blob');
+  }
+
+  async saveProfilePhoto(photo: Blob): Promise<number> {
+    const result = await this.request<{ photo_version: number }>('/v1/me/photo', {
+      method: 'PUT', body: photo, headers: { 'Content-Type': photo.type },
+    });
+    return result.photo_version;
+  }
+
+  async removeProfilePhoto(): Promise<number> {
+    const result = await this.request<{ photo_version: number }>('/v1/me/photo', { method: 'DELETE' });
+    return result.photo_version;
   }
 
   async setDisplayName(name: string): Promise<string> {
