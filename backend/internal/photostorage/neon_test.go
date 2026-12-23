@@ -1,8 +1,11 @@
 package photostorage
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"net"
+	"reflect"
 	"testing"
 )
 
@@ -18,5 +21,18 @@ func TestStorageHTTPStatus(t *testing.T) {
 	}
 	if status, ok := storageHTTPStatus(errors.New("no response")); ok || status != 0 {
 		t.Fatalf("got status %d, found %v", status, ok)
+	}
+}
+
+func TestStorageFailureDetails(t *testing.T) {
+	err := fmt.Errorf("operation: %w", &net.DNSError{Err: "lookup failed"})
+	if kind := storageFailureKind(err, 0); kind != "dns" {
+		t.Fatalf("got %q", kind)
+	}
+	if kind := storageFailureKind(fmt.Errorf("operation: %w", context.DeadlineExceeded), 0); kind != "timeout" {
+		t.Fatalf("got %q", kind)
+	}
+	if types := storageErrorTypes(err); !reflect.DeepEqual(types, []string{"*fmt.wrapError", "*net.DNSError"}) {
+		t.Fatalf("got %v", types)
 	}
 }

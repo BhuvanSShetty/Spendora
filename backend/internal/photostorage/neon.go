@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
+	"net/url"
 	"os"
 	"strings"
 
@@ -52,9 +54,46 @@ func (s *Store) Put(ctx context.Context, key string, data []byte, contentType st
 	})
 	if err != nil && s.logger != nil {
 		status, _ := storageHTTPStatus(err)
-		s.logger.WarnContext(ctx, "profile photo storage upload failed", "storage_http_status", status, "error_type", fmt.Sprintf("%T", err))
+		s.logger.WarnContext(ctx, "profile photo storage upload failed",
+			"storage_http_status", status, "failure_kind", storageFailureKind(err, status),
+			"error_types", storageErrorTypes(err))
 	}
 	return err
+}
+
+// Report error categories and types only, without request URLs or error messages.
+func storageFailureKind(err error, status int) string {
+	if status != 0 {
+		return "http_response"
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "timeout"
+	}
+	if errors.Is(err, context.Canceled) {
+		return "canceled"
+	}
+	var dns *net.DNSError
+	if errors.As(err, &dns) {
+		return "dns"
+	}
+	var op *net.OpError
+	if errors.As(err, &op) {
+		return "network"
+	}
+	var request *url.Error
+	if errors.As(err, &request) {
+		return "http_client"
+	}
+	return "client_error"
+}
+
+func storageErrorTypes(err error) []string {
+	var types []string
+	for err != nil && len(types) < 10 {
+		types = append(types, fmt.Sprintf("%T", err))
+		err = errors.Unwrap(err)
+	}
+	return types
 }
 
 // storageHTTPStatus extracts the response status without logging request details.
