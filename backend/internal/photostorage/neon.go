@@ -59,6 +59,7 @@ func (s *Store) Put(ctx context.Context, key string, data []byte, contentType st
 		s.logger.WarnContext(ctx, "profile photo storage upload failed",
 			"storage_http_status", status, "failure_kind", storageFailureKind(err, status),
 			"error_types", storageErrorTypes(err), "elapsed_ms", time.Since(started).Milliseconds(),
+			"sdk_operations", storageOperations(err),
 			"request_deadline_reached", errors.Is(ctx.Err(), context.DeadlineExceeded))
 	}
 	return err
@@ -97,6 +98,21 @@ func storageErrorTypes(err error) []string {
 		err = errors.Unwrap(err)
 	}
 	return types
+}
+
+// Operation names identify nested SDK calls without including request data.
+func storageOperations(err error) []string {
+	var operations []string
+	for depth := 0; err != nil && depth < 20; depth++ {
+		if op, ok := err.(interface {
+			Service() string
+			Operation() string
+		}); ok {
+			operations = append(operations, op.Service()+"."+op.Operation())
+		}
+		err = errors.Unwrap(err)
+	}
+	return operations
 }
 
 // storageHTTPStatus extracts the response status without logging request details.

@@ -147,12 +147,12 @@ export class ApiClient {
     }
   }
 
-  private async request<T>(path: string, init: RequestInit = {}, retried = false, responseType: 'json' | 'blob' = 'json', timeoutMs = 15000): Promise<T> {
+  private async request<T>(path: string, init: RequestInit = {}, retried = false, responseType: 'json' | 'blob' = 'json'): Promise<T> {
     const controller = new AbortController();
     const abort = () => controller.abort();
     if (init.signal?.aborted) abort();
     else init.signal?.addEventListener('abort', abort, { once: true });
-    const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
     try {
       const response = await fetch(`${this.base}${path}`, {
         ...init,
@@ -170,7 +170,7 @@ export class ApiClient {
         });
         this.token = await this.refreshing;
         saveMobileAccessToken(this.token);
-        return await this.request<T>(path, init, true, responseType, timeoutMs);
+        return await this.request<T>(path, init, true, responseType);
       }
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
@@ -345,7 +345,7 @@ export class ApiClient {
   async saveProfilePhoto(photo: Blob): Promise<number> {
     const result = await this.request<{ photo_version: number }>('/v1/me/photo', {
       method: 'PUT', body: photo, headers: { 'Content-Type': photo.type },
-    }, false, 'json', 35000);
+    });
     return result.photo_version;
   }
 
