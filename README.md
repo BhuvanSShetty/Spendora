@@ -172,7 +172,7 @@ The local stack reads `backend/.env`. Start with [backend/.env.example](backend/
 
 The example values are for local development. For production password authentication, set `APP_ENV=production`, `AUTH_MODE=password`, `SESSION_SIGNING_KEY` (a base64-encoded secret of at least 32 bytes), `DATABASE_URL`, `CAPTURE_ENCRYPTION_KEY`, and the exact HTTPS frontend origin in `CORS_ORIGINS`. Keep secrets out of source control. The [production example](backend/.env.production.example) and [deployment guides](docs/README.md) also describe the external identity-provider configuration.
 
-Reminder emails require the three email settings above, a verified account email, and `IS_RENDER=true` with the current scheduler implementation. The scheduler checks every five minutes while the API process is running. The self-ping cannot wake a sleeping Render service or guarantee timely delivery. The local Docker Compose configuration does not pass the reminder settings through to the API container by default.
+Reminder emails require the three email settings above, a verified account email, and `IS_RENDER=true` with the current scheduler implementation. The scheduler wakes for due reminders and retries, and reconciles settings at least every six hours while the API process is running. The self-ping cannot wake a sleeping Render service or guarantee timely delivery. The local Docker Compose configuration does not pass the reminder settings through to the API container by default.
 
 ## API overview
 

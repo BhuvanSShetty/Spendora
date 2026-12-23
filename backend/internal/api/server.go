@@ -43,6 +43,7 @@ type Server struct {
 	limiter      *Limiter
 	schedulerMu  sync.RWMutex
 	schedulerRun reminderSchedulerRun
+	reminderWake chan struct{}
 }
 
 func New(c config.Config, db *store.Store, cipher *secure.Cipher, logger *slog.Logger, localUserID string) *Server {
@@ -69,7 +70,8 @@ func New(c config.Config, db *store.Store, cipher *secure.Cipher, logger *slog.L
 	return &Server{
 		config: c, store: db, usersService: users, router: router,
 		logger: logger, localUserID: localUserID,
-		limiter: &Limiter{entries: map[string]rateEntry{}},
+		limiter:      &Limiter{entries: map[string]rateEntry{}},
+		reminderWake: make(chan struct{}, 1),
 	}
 }
 

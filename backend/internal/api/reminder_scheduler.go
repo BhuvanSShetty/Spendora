@@ -21,10 +21,14 @@ type reminderPayload struct {
 	HTML    string `json:"html,omitempty"`
 }
 
-const reminderSchedulerInterval = 5 * time.Minute
+const (
+	reminderSchedulerInterval = 5 * time.Minute // Retry after a processing failure.
+	reminderMaxSleep          = 6 * time.Hour   // Reconcile changes from other instances.
+)
 
 type reminderSchedulerRun struct {
 	at      time.Time
+	next    time.Time
 	succeed bool
 }
 
@@ -39,28 +43,82 @@ func (s *Server) RunReminderScheduler(ctx context.Context, logger *slog.Logger) 
 		logger.Info("review reminders disabled: mail configuration missing")
 		return
 	}
-	run := func() {
+	run := func() time.Duration {
 		c, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
 		err := s.runReviewReminders(c)
+		delay := reminderSchedulerInterval
+		if err == nil {
+			delay, err = s.nextReminderDelay(c)
+		}
+		now := time.Now()
 		s.schedulerMu.Lock()
-		s.schedulerRun = reminderSchedulerRun{at: time.Now(), succeed: err == nil}
+		s.schedulerRun = reminderSchedulerRun{at: now, next: now.Add(delay), succeed: err == nil}
 		s.schedulerMu.Unlock()
 		if err != nil {
 			logger.Error("review reminder processing failed", "reason", err.Error())
 		}
+		return delay
 	}
-	run()
-	ticker := time.NewTicker(reminderSchedulerInterval)
-	defer ticker.Stop()
 	for {
+		timer := time.NewTimer(run())
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return
-		case <-ticker.C:
-			run()
+		case <-s.reminderWake:
+			timer.Stop()
+		case <-timer.C:
 		}
 	}
+}
+
+// Wake the local scheduler after a preference change. A buffered signal also
+// covers changes made while a scheduling pass is in progress.
+func (s *Server) wakeReminderScheduler() {
+	select {
+	case s.reminderWake <- struct{}{}:
+	default:
+	}
+}
+
+// nextReminderDelay schedules the next local daily reminder or delivery retry.
+// The upper bound lets a single instance reconcile changes made elsewhere.
+func (s *Server) nextReminderDelay(ctx context.Context) (time.Duration, error) {
+	var seconds float64
+	err := s.store.Pool.QueryRow(ctx, `WITH prefs AS (
+ SELECT p.user_id,p.reminder_time,p.timezone,now() AT TIME ZONE p.timezone AS local_now
+ FROM review_reminder_preferences p JOIN local_sign_in l ON l.user_id=p.user_id
+ WHERE p.enabled AND p.verified_email<>'' AND p.verified_email=l.email
+), daily AS (
+ SELECT CASE
+   WHEN d.user_id IS NOT NULL THEN ((p.local_now::date+1)+p.reminder_time) AT TIME ZONE p.timezone
+   WHEN p.local_now::time>=p.reminder_time THEN now()
+   ELSE (p.local_now::date+p.reminder_time) AT TIME ZONE p.timezone END AS due_at
+ FROM prefs p LEFT JOIN review_reminder_deliveries d
+   ON d.user_id=p.user_id AND d.reminder_date=p.local_now::date
+), retries AS (
+ SELECT CASE WHEN d.status='pending' THEN d.next_attempt_at ELSE d.lease_until END AS due_at
+ FROM review_reminder_deliveries d JOIN prefs p ON p.user_id=d.user_id
+ WHERE d.created_at>now()-interval '23 hours' AND d.attempts<8
+   AND (d.status='pending' OR (d.status='sending' AND d.lease_until IS NOT NULL))
+)
+SELECT COALESCE(EXTRACT(epoch FROM (min(due_at)-now())),21600)::float8
+FROM (SELECT due_at FROM daily UNION ALL SELECT due_at FROM retries) candidates`).Scan(&seconds)
+	if err != nil {
+		return reminderSchedulerInterval, err
+	}
+	return boundedReminderDelay(seconds), nil
+}
+
+func boundedReminderDelay(seconds float64) time.Duration {
+	if seconds <= 1 {
+		return time.Second
+	}
+	if seconds >= reminderMaxSleep.Seconds() {
+		return reminderMaxSleep
+	}
+	return time.Duration(seconds * float64(time.Second))
 }
 
 func (s *Server) reminderSchedulerHealth(w http.ResponseWriter, _ *http.Request) {
@@ -71,7 +129,7 @@ func (s *Server) reminderSchedulerHealth(w http.ResponseWriter, _ *http.Request)
 	s.schedulerMu.RLock()
 	lastRun := s.schedulerRun
 	s.schedulerMu.RUnlock()
-	if lastRun.at.IsZero() || !lastRun.succeed || time.Since(lastRun.at) > 2*reminderSchedulerInterval {
+	if lastRun.at.IsZero() || !lastRun.succeed || lastRun.next.IsZero() || time.Now().After(lastRun.next.Add(2*reminderSchedulerInterval)) {
 		writeError(w, http.StatusServiceUnavailable, "scheduler_unhealthy", "Reminder scheduler has not completed successfully recently.")
 		return
 	}

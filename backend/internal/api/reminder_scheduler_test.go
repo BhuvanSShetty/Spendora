@@ -20,8 +20,8 @@ func TestReminderSchedulerHealth(t *testing.T) {
 		{name: "disabled", env: "false", want: http.StatusServiceUnavailable},
 		{name: "not run", env: "true", want: http.StatusServiceUnavailable},
 		{name: "failed", env: "true", run: reminderSchedulerRun{at: time.Now(), succeed: false}, want: http.StatusServiceUnavailable},
-		{name: "stale", env: "true", run: reminderSchedulerRun{at: time.Now().Add(-3 * reminderSchedulerInterval), succeed: true}, want: http.StatusServiceUnavailable},
-		{name: "healthy", env: "true", run: reminderSchedulerRun{at: time.Now(), succeed: true}, want: http.StatusOK},
+		{name: "stale", env: "true", run: reminderSchedulerRun{at: time.Now().Add(-3 * reminderSchedulerInterval), next: time.Now().Add(-2*reminderSchedulerInterval - time.Second), succeed: true}, want: http.StatusServiceUnavailable},
+		{name: "healthy", env: "true", run: reminderSchedulerRun{at: time.Now(), next: time.Now().Add(reminderMaxSleep), succeed: true}, want: http.StatusOK},
 	}
 
 	for _, tt := range tests {
@@ -34,6 +34,30 @@ func TestReminderSchedulerHealth(t *testing.T) {
 				t.Fatalf("got status %d; want %d", response.Code, tt.want)
 			}
 		})
+	}
+}
+
+func TestBoundedReminderDelay(t *testing.T) {
+	for _, tt := range []struct {
+		seconds float64
+		want    time.Duration
+	}{
+		{-10, time.Second}, {0, time.Second}, {1, time.Second},
+		{90.5, 90*time.Second + 500*time.Millisecond},
+		{reminderMaxSleep.Seconds() + 1, reminderMaxSleep},
+	} {
+		if got := boundedReminderDelay(tt.seconds); got != tt.want {
+			t.Errorf("delay(%v) = %v, want %v", tt.seconds, got, tt.want)
+		}
+	}
+}
+
+func TestReminderWakeIsCoalesced(t *testing.T) {
+	s := &Server{reminderWake: make(chan struct{}, 1)}
+	s.wakeReminderScheduler()
+	s.wakeReminderScheduler()
+	if len(s.reminderWake) != 1 {
+		t.Fatal("expected one pending wake signal")
 	}
 }
 

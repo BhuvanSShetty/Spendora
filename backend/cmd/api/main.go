@@ -2,6 +2,11 @@ package main
 
 import (
 	"context"
+	"expensetracker/internal/api"
+	"expensetracker/internal/config"
+	"expensetracker/internal/database"
+	store "expensetracker/internal/repositories"
+	"expensetracker/internal/secure"
 	"log/slog"
 	"net"
 	"net/http"
@@ -10,11 +15,6 @@ import (
 	"syscall"
 	"time"
 	_ "time/tzdata"
-	"expensetracker/internal/api"
-	"expensetracker/internal/config"
-	"expensetracker/internal/database"
-	store "expensetracker/internal/repositories"
-	"expensetracker/internal/secure"
 )
 
 func main() {
@@ -99,7 +99,7 @@ func healthcheck() {
 		os.Exit(1)
 	}
 	client := http.Client{Timeout: 3 * time.Second}
-	response, err := client.Get("http://127.0.0.1:" + port + "/health/ready")
+	response, err := client.Get("http://127.0.0.1:" + port + "/health/live")
 	if err != nil {
 		os.Exit(1)
 	}

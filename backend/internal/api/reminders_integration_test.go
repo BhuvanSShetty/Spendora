@@ -54,6 +54,10 @@ func TestReviewReminderScheduler(t *testing.T) {
 	}
 	s := New(config.Config{Environment: "local", DevAccessToken: testToken}, db, cipher, slog.New(slog.NewTextHandler(io.Discard, nil)), u.ID)
 	t.Setenv("APP_PUBLIC_URL", "https://example.invalid")
+	delay, err := s.nextReminderDelay(ctx)
+	if err != nil || delay != time.Second {
+		t.Fatalf("due reminder delay = %v, error = %v", delay, err)
+	}
 	calls := 0
 	old := sendReminderEmail
 	sendReminderEmail = func(_ context.Context, recipient, subject, text, html, key string) error {
@@ -70,6 +74,16 @@ func TestReviewReminderScheduler(t *testing.T) {
 	}
 	if calls != 0 {
 		t.Fatal("empty inbox sent email")
+	}
+	// A pending delivery must wake the scheduler for its retry, even when the
+	// next daily reminder is several hours away.
+	_, err = pool.Exec(ctx, `UPDATE review_reminder_deliveries SET status='pending',next_attempt_at=now()+interval '2 minutes' WHERE user_id=$1`, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delay, err = s.nextReminderDelay(ctx)
+	if err != nil || delay < time.Minute || delay > 2*time.Minute {
+		t.Fatalf("retry delay = %v, error = %v", delay, err)
 	}
 	_, err = pool.Exec(ctx, `DELETE FROM review_reminder_deliveries WHERE user_id=$1`, u.ID)
 	if err != nil {

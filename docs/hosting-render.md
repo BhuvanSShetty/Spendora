@@ -46,7 +46,7 @@ Connect the GitHub repository and create a **Web Service** with these settings:
 | Build Command | See below |
 | Pre-deploy Command | `DATABASE_URL="$MIGRATION_DATABASE_URL" ./bin/migrate` |
 | Start Command | `env -u MIGRATION_DATABASE_URL ./bin/api` |
-| Health Check Path | `/health/ready` |
+| Health Check Path | `/health/live` |
 | Listening address | Set `LISTEN_ADDR=:8080` explicitly |
 
 Build command, on one line in the dashboard:
@@ -112,9 +112,10 @@ https://YOUR_API_SERVICE.onrender.com/health/ready
 Both should return 200. A readiness failure with a successful migration usually
 means the runtime URL, network access, TLS, or role permissions need attention.
 When reminder email configuration is complete, `/health/cron` reports whether the
-internal reminder scheduler has completed successfully recently. Poll it from an
-external monitor every five minutes; keep Render's service health check on
-`/health/ready`. See [review reminder setup](review-reminder-setup.md).
+internal reminder scheduler is healthy. Render probes the health path frequently.
+Use `/health/live` for that path to avoid waking the database on each probe.
+Check `/health/ready` manually when diagnosing database availability. See
+[review reminder setup](review-reminder-setup.md).
 
 ## 4. Host the React UI on Render
 

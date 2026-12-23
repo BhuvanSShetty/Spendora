@@ -230,7 +230,9 @@ schema changes compatible with any API instances still serving the prior version
 
 Create an Application Load Balancer, HTTPS listener on 443, and ACM certificate for
 `api.example.com` in the load balancer's region. Forward to an HTTP target group
-using **IP targets**, port 8080, and health path `/health/ready`. Point DNS at the
+using **IP targets**, port 8080, and health path `/health/live`. This avoids
+querying the database on every load-balancer health probe. Check `/health/ready`
+separately when diagnosing database availability. Point DNS at the
 load balancer. [ECS and ALB configuration](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/alb.html).
 
 Create the ECS service with the API task definition in private subnets and attach

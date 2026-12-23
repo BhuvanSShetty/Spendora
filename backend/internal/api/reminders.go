@@ -81,5 +81,6 @@ func (s *Server) putReminderPreference(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 503, "reminder_unavailable", "Could not save reminder settings.")
 		return
 	}
+	s.wakeReminderScheduler()
 	s.getReminderPreference(w, r)
 }
