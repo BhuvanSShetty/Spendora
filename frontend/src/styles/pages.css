@@ -925,6 +925,10 @@
   padding-bottom: 11px;
 }
 
+.loan-mobile-list {
+  display: none;
+}
+
 @media (max-width: 1250px)  {
   .budget-card-grid  {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1045,6 +1049,93 @@
   }
   .page-tabs button  {
     font-size: 13px;
+  }
+  .loan-desktop-table {
+    display: none;
+  }
+  .loan-mobile-list {
+    display: grid;
+    gap: 12px;
+    padding: 15px;
+  }
+  .loan-mobile-card {
+    min-width: 0;
+    padding: 15px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface-soft);
+  }
+  .loan-mobile-card-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .loan-mobile-card-heading > .badge {
+    flex: 0 0 auto;
+  }
+  .loan-mobile-card .person-cell {
+    min-width: 0;
+  }
+  .loan-mobile-card .person-cell > span:nth-child(2) {
+    min-width: 0;
+  }
+  .loan-mobile-card .person-cell strong,
+  .loan-mobile-card .person-cell small {
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+  }
+  .loan-mobile-amounts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    margin: 14px 0;
+  }
+  .loan-mobile-amounts > div {
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .loan-mobile-amounts dt {
+    margin-bottom: 5px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .loan-mobile-amounts dd {
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .loan-mobile-amounts .loan-mobile-remaining {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .loan-mobile-amounts .loan-mobile-remaining dt {
+    margin: 0;
+  }
+  .loan-mobile-amounts .loan-mobile-remaining dd {
+    font-size: 16px;
+    text-align: right;
+  }
+  .loan-mobile-card-footer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .loan-mobile-card-footer .button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px;
+    white-space: normal;
+    line-height: 1.35;
   }
   .category-budget  {
     padding: 21px;

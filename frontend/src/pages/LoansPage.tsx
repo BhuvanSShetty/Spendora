@@ -154,7 +154,57 @@ export function LoansPage() {
                 }
               />
             ) : (
-              <div className="table-scroll">
+              <>
+              <div className="loan-mobile-list" aria-label="Loans">
+                {visible.map((loan) => (
+                  <article className="loan-mobile-card" key={loan.id}>
+                    <div className="loan-mobile-card-heading">
+                      <div className="person-cell">
+                        <span className="person-avatar" aria-hidden="true">
+                          {loan.name.slice(0, 1).toUpperCase()}
+                        </span>
+                        <span>
+                          <strong>{loan.name}</strong>
+                          <small>
+                            <LoanDate date={loan.date} />
+                            {loan.note && ` · ${loan.note}`}
+                          </small>
+                        </span>
+                      </div>
+                      <Badge tone={loan.direction === 'lent' ? 'green' : 'neutral'}>
+                        {loan.direction === 'lent' ? 'Lent' : 'Borrowed'}
+                      </Badge>
+                    </div>
+                    <dl className="loan-mobile-amounts">
+                      <div>
+                        <dt>Loan amount</dt>
+                        <dd>{formatMoney(loan.amountMinor)}</dd>
+                      </div>
+                      <div>
+                        <dt>Repaid</dt>
+                        <dd>{formatMoney(loan.repaidMinor)}</dd>
+                      </div>
+                      <div className="loan-mobile-remaining">
+                        <dt>Remaining</dt>
+                        <dd>{formatMoney(remaining(loan))}</dd>
+                      </div>
+                    </dl>
+                    <div className="loan-mobile-card-footer">
+                      <Badge tone={remaining(loan) ? 'amber' : 'green'}>
+                        {remaining(loan) ? 'Outstanding' : 'Settled'}
+                      </Badge>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        onClick={() => setSelectedId(loan.id)}
+                      >
+                        {remaining(loan) ? 'Record repayment' : 'View repayments'}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <div className="table-scroll loan-desktop-table">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -213,6 +263,7 @@ export function LoansPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </>
         )}
