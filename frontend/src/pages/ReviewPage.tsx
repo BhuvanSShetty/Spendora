@@ -5,51 +5,43 @@ import { EmptyState, PageHeading } from '../components/ui/Shared';
 import { CaptureCard } from '../components/review/CaptureCard';
 import { ReviewCard } from '../components/review/ReviewCard';
 
-const reviewKinds = [
+const reviewGroups = [
   {
-    kind: 'income',
-    label: 'Income',
-    emptyLabel: 'income items',
-    itemLabel: 'income item',
-    pluralLabel: 'income items',
+    key: 'income-refunds',
+    label: 'Income / Refunds',
+    emptyLabel: 'income or refunds',
+    kinds: ['income', 'refund'],
   },
   {
-    kind: 'refund',
-    label: 'Refunds',
-    emptyLabel: 'refunds',
-    itemLabel: 'refund',
-    pluralLabel: 'refunds',
-  },
-  {
-    kind: 'expense',
+    key: 'expense',
     label: 'Expenses',
     emptyLabel: 'expenses',
-    itemLabel: 'expense',
-    pluralLabel: 'expenses',
+    kinds: ['expense'],
   },
   {
-    kind: 'transfer',
+    key: 'transfer',
     label: 'Transfers',
     emptyLabel: 'transfers',
-    itemLabel: 'transfer',
-    pluralLabel: 'transfers',
+    kinds: ['transfer'],
   },
 ] as const;
-type ReviewKind = (typeof reviewKinds)[number]['kind'];
+type ReviewGroup = (typeof reviewGroups)[number]['key'];
 
 export function ReviewPage() {
   const { data } = useWorkspace();
-  const [deferred, setDeferred] = useState<Partial<Record<ReviewKind, string[]>>>({});
+  const [deferred, setDeferred] = useState<Partial<Record<ReviewGroup, string[]>>>({});
   const [section, setSection] = useState<'transactions' | 'messages'>('transactions');
-  const [kindFilter, setKindFilter] = useState<ReviewKind>('income');
+  const [groupFilter, setGroupFilter] = useState<ReviewGroup>('income-refunds');
   const pending = data.transactions
     .filter((item) => item.reviewStatus === 'needs_review')
     .sort((a, b) => b.date.localeCompare(a.date));
-  const matchingPending = pending.filter((item) => item.kind === kindFilter);
-  const deferredForKind = deferred[kindFilter] ?? [];
-  const visible = matchingPending.filter((item) => !deferredForKind.includes(item.id));
+  const activeGroup = reviewGroups.find((group) => group.key === groupFilter)!;
+  const matchingPending = pending.filter((item) =>
+    activeGroup.kinds.some((kind) => kind === item.kind),
+  );
+  const deferredForGroup = deferred[groupFilter] ?? [];
+  const visible = matchingPending.filter((item) => !deferredForGroup.includes(item.id));
   const needingDetails = data.captures.filter((item) => item.status === 'needs_input');
-  const activeKind = reviewKinds.find((item) => item.kind === kindFilter)!;
 
   return (
     <div className="page-content">
@@ -97,15 +89,17 @@ export function ReviewPage() {
             </div>
           </div>
           <nav className="review-kind-nav" aria-label="Filter transactions by type">
-            {reviewKinds.map((item) => {
-              const count = pending.filter((transaction) => transaction.kind === item.kind).length;
+            {reviewGroups.map((item) => {
+              const count = pending.filter((transaction) =>
+                item.kinds.some((kind) => kind === transaction.kind),
+              ).length;
               return (
                 <button
-                  key={item.kind}
+                  key={item.key}
                   type="button"
-                  className={`review-kind-tab ${kindFilter === item.kind ? 'is-active' : ''}`}
-                  aria-pressed={kindFilter === item.kind}
-                  onClick={() => setKindFilter(item.kind)}
+                  className={`review-kind-tab ${groupFilter === item.key ? 'is-active' : ''}`}
+                  aria-pressed={groupFilter === item.key}
+                  onClick={() => setGroupFilter(item.key)}
                 >
                   <span>{item.label}</span>
                   <span className={`review-kind-count ${count ? 'has-items' : ''}`}>{count}</span>
@@ -122,7 +116,7 @@ export function ReviewPage() {
                   onLater={() =>
                     setDeferred((items) => ({
                       ...items,
-                      [kindFilter]: [...(items[kindFilter] ?? []), transaction.id],
+                      [groupFilter]: [...(items[groupFilter] ?? []), transaction.id],
                     }))
                   }
                 />
@@ -136,14 +130,14 @@ export function ReviewPage() {
                   matchingPending.length
                     ? 'Ready whenever you are'
                     : pending.length
-                      ? `No ${activeKind.emptyLabel} to review`
+                      ? `No ${activeGroup.emptyLabel} to review`
                       : 'No transactions to review'
                 }
                 description={
                   matchingPending.length
                     ? matchingPending.length === 1
-                      ? `1 ${activeKind.itemLabel} is saved for later.`
-                      : `${matchingPending.length} ${activeKind.pluralLabel} are saved for later.`
+                      ? '1 item is saved for later.'
+                      : `${matchingPending.length} items are saved for later.`
                     : pending.length
                       ? 'Choose another transaction type above to keep reviewing.'
                       : 'Your reviewed transactions are all up to date.'
@@ -152,21 +146,21 @@ export function ReviewPage() {
                   matchingPending.length ? (
                     <button
                       className="button button-primary"
-                      onClick={() => setDeferred((items) => ({ ...items, [kindFilter]: [] }))}
+                      onClick={() => setDeferred((items) => ({ ...items, [groupFilter]: [] }))}
                     >
-                      Show deferred {activeKind.label.toLowerCase()}
+                      Show deferred items
                     </button>
                   ) : undefined
                 }
               />
             </section>
           )}
-          {deferredForKind.length > 0 && visible.length > 0 && (
+          {deferredForGroup.length > 0 && visible.length > 0 && (
             <button
               className="text-button deferred-button"
-              onClick={() => setDeferred((items) => ({ ...items, [kindFilter]: [] }))}
+              onClick={() => setDeferred((items) => ({ ...items, [groupFilter]: [] }))}
             >
-              Show deferred {activeKind.label.toLowerCase()}
+              Show deferred items
             </button>
           )}
         </>
