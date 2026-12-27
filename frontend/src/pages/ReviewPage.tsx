@@ -5,15 +5,51 @@ import { EmptyState, PageHeading } from '../components/ui/Shared';
 import { CaptureCard } from '../components/review/CaptureCard';
 import { ReviewCard } from '../components/review/ReviewCard';
 
+const reviewKinds = [
+  {
+    kind: 'income',
+    label: 'Income',
+    emptyLabel: 'income items',
+    itemLabel: 'income item',
+    pluralLabel: 'income items',
+  },
+  {
+    kind: 'refund',
+    label: 'Refunds',
+    emptyLabel: 'refunds',
+    itemLabel: 'refund',
+    pluralLabel: 'refunds',
+  },
+  {
+    kind: 'expense',
+    label: 'Expenses',
+    emptyLabel: 'expenses',
+    itemLabel: 'expense',
+    pluralLabel: 'expenses',
+  },
+  {
+    kind: 'transfer',
+    label: 'Transfers',
+    emptyLabel: 'transfers',
+    itemLabel: 'transfer',
+    pluralLabel: 'transfers',
+  },
+] as const;
+type ReviewKind = (typeof reviewKinds)[number]['kind'];
+
 export function ReviewPage() {
   const { data } = useWorkspace();
-  const [deferred, setDeferred] = useState<string[]>([]);
+  const [deferred, setDeferred] = useState<Partial<Record<ReviewKind, string[]>>>({});
   const [section, setSection] = useState<'transactions' | 'messages'>('transactions');
+  const [kindFilter, setKindFilter] = useState<ReviewKind>('income');
   const pending = data.transactions
     .filter((item) => item.reviewStatus === 'needs_review')
     .sort((a, b) => b.date.localeCompare(a.date));
-  const visible = pending.filter((item) => !deferred.includes(item.id));
+  const matchingPending = pending.filter((item) => item.kind === kindFilter);
+  const deferredForKind = deferred[kindFilter] ?? [];
+  const visible = matchingPending.filter((item) => !deferredForKind.includes(item.id));
   const needingDetails = data.captures.filter((item) => item.status === 'needs_input');
+  const activeKind = reviewKinds.find((item) => item.kind === kindFilter)!;
 
   return (
     <div className="page-content">
@@ -60,13 +96,35 @@ export function ReviewPage() {
               </p>
             </div>
           </div>
+          <nav className="review-kind-nav" aria-label="Filter transactions by type">
+            {reviewKinds.map((item) => {
+              const count = pending.filter((transaction) => transaction.kind === item.kind).length;
+              return (
+                <button
+                  key={item.kind}
+                  type="button"
+                  className={`review-kind-tab ${kindFilter === item.kind ? 'is-active' : ''}`}
+                  aria-pressed={kindFilter === item.kind}
+                  onClick={() => setKindFilter(item.kind)}
+                >
+                  <span>{item.label}</span>
+                  <span className={`review-kind-count ${count ? 'has-items' : ''}`}>{count}</span>
+                </button>
+              );
+            })}
+          </nav>
           {visible.length ? (
             <div className="review-card-grid">
               {visible.map((transaction) => (
                 <ReviewCard
                   key={transaction.id}
                   transaction={transaction}
-                  onLater={() => setDeferred((items) => [...items, transaction.id])}
+                  onLater={() =>
+                    setDeferred((items) => ({
+                      ...items,
+                      [kindFilter]: [...(items[kindFilter] ?? []), transaction.id],
+                    }))
+                  }
                 />
               ))}
             </div>
@@ -74,25 +132,41 @@ export function ReviewPage() {
             <section className="card">
               <EmptyState
                 icon={<CheckCheck size={30} />}
-                title={pending.length ? 'Ready whenever you are' : 'No transactions to review'}
+                title={
+                  matchingPending.length
+                    ? 'Ready whenever you are'
+                    : pending.length
+                      ? `No ${activeKind.emptyLabel} to review`
+                      : 'No transactions to review'
+                }
                 description={
-                  pending.length
-                    ? `${pending.length} transactions are safely saved for later.`
-                    : 'Your reviewed transactions are all up to date.'
+                  matchingPending.length
+                    ? matchingPending.length === 1
+                      ? `1 ${activeKind.itemLabel} is saved for later.`
+                      : `${matchingPending.length} ${activeKind.pluralLabel} are saved for later.`
+                    : pending.length
+                      ? 'Choose another transaction type above to keep reviewing.'
+                      : 'Your reviewed transactions are all up to date.'
                 }
                 action={
-                  pending.length ? (
-                    <button className="button button-primary" onClick={() => setDeferred([])}>
-                      Show deferred transactions
+                  matchingPending.length ? (
+                    <button
+                      className="button button-primary"
+                      onClick={() => setDeferred((items) => ({ ...items, [kindFilter]: [] }))}
+                    >
+                      Show deferred {activeKind.label.toLowerCase()}
                     </button>
                   ) : undefined
                 }
               />
             </section>
           )}
-          {deferred.length > 0 && visible.length > 0 && (
-            <button className="text-button deferred-button" onClick={() => setDeferred([])}>
-              Show deferred transactions
+          {deferredForKind.length > 0 && visible.length > 0 && (
+            <button
+              className="text-button deferred-button"
+              onClick={() => setDeferred((items) => ({ ...items, [kindFilter]: [] }))}
+            >
+              Show deferred {activeKind.label.toLowerCase()}
             </button>
           )}
         </>
