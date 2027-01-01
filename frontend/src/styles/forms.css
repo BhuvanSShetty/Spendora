@@ -285,3 +285,35 @@
     min-width: 0;
   }
 }
+
+/* The search container carries focus styling for its input. */
+.search-field input:focus,
+.search-field input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Composite controls show focus on their outer boundary. */
+.search-field input:focus-visible,
+.global-search input:focus-visible,
+.input-with-icon input:focus-visible,
+.form-stack .amount-input input:focus,
+.form-stack .amount-input input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.global-search:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Keep every scrollable region usable without displaying scrollbar tracks. */
+html, body, * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
