@@ -22,7 +22,9 @@ export function TransactionTable({
   const [deleting, setDeleting] = useState<Transaction | null>(null);
   const [busy, setBusy] = useState(false);
   const [swiped, setSwiped] = useState<string | null>(null);
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const touchStart = useRef<{ x: number; y: number; base: number } | null>(null);
+  const [drag, setDrag] = useState<{ id: string; offset: number } | null>(null);
+  const swipeMoved = useRef(false);
 
   const size = compact ? 5 : transactionRowsPerPage[density];
 
@@ -72,22 +74,36 @@ export function TransactionTable({
               <article
                 className={`transaction-mobile-card ${transaction.reviewStatus === 'excluded' ? 'excluded-row' : ''}`}
                 key={transaction.id}
-                onTouchStart={(event) => { const touch = event.touches[0]; touchStart.current = { x: touch.clientX, y: touch.clientY }; }}
-                onTouchEnd={(event) => {
-                  if (!touchStart.current) return;
-                  const dx = event.changedTouches[0].clientX - touchStart.current.x;
-                  const dy = event.changedTouches[0].clientY - touchStart.current.y;
+                onTouchStart={(event) => {
+                  const touch = event.touches[0];
+                  touchStart.current = { x: touch.clientX, y: touch.clientY, base: swiped === transaction.id ? -144 : 0 };
+                  swipeMoved.current = false;
+                }}
+                onTouchMove={(event) => {
+                  const start = touchStart.current;
+                  if (!start) return;
+                  const dx = event.touches[0].clientX - start.x;
+                  const dy = event.touches[0].clientY - start.y;
+                  if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+                    swipeMoved.current = true;
+                    setDrag({ id: transaction.id, offset: Math.max(-144, Math.min(0, start.base + dx)) });
+                  }
+                }}
+                onTouchEnd={() => {
+                  if (drag?.id === transaction.id) setSwiped(drag.offset < -65 ? transaction.id : null);
+                  setDrag(null);
                   touchStart.current = null;
-                  if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5) setSwiped(dx < 0 ? transaction.id : null);
+                }}
+                onTouchCancel={() => { setDrag(null); touchStart.current = null; }}
+                onClickCapture={(event) => {
+                  if (swipeMoved.current) { event.preventDefault(); event.stopPropagation(); swipeMoved.current = false; }
                 }}
               >
-                {swiped === transaction.id && (
-                  <div className="transaction-swipe-actions">
-                    <button className="button button-secondary" onClick={() => onEdit(transaction)}><PencilLine size={16} /> Edit</button>
-                    <button className="button button-danger" onClick={() => setDeleting(transaction)}><Trash2 size={16} /> Delete</button>
-                  </div>
-                )}
-                <details>
+                <div className="transaction-swipe-actions" aria-hidden={swiped !== transaction.id}>
+                  <button className="transaction-swipe-edit" tabIndex={swiped === transaction.id ? 0 : -1} aria-label={`Edit ${name}`} onClick={() => { setSwiped(null); onEdit(transaction); }}><PencilLine size={19} /><span>Edit</span></button>
+                  <button className="transaction-swipe-delete" tabIndex={swiped === transaction.id ? 0 : -1} aria-label={`Delete ${name}`} onClick={() => { setSwiped(null); setDeleting(transaction); }}><Trash2 size={19} /><span>Delete</span></button>
+                </div>
+                <details className="transaction-swipe-content" style={{ transform: `translateX(${drag?.id === transaction.id ? drag.offset : swiped === transaction.id ? -144 : 0}px)`, transition: drag?.id === transaction.id ? 'none' : undefined }}>
                   <summary className="transaction-mobile-head">
                     <CategoryIcon category={category} />
                     <div className="transaction-mobile-name">
