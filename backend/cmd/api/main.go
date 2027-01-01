@@ -71,6 +71,7 @@ func run(logger *slog.Logger) error {
 	application := api.New(cfg, db, cipher, logger, localID, photos)
 	go application.RunReminderScheduler(ctx, logger)
 	go application.RunGmailScheduler(ctx)
+	go application.RunCapturePayloadCleanup(ctx, logger)
 	go runRenderSelfPing(ctx, logger)
 	handler := application.Handler()
 	server := &http.Server{

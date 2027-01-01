@@ -63,3 +63,9 @@ and does not fetch attachments. Other bank sender domains can be added after
 checking their authenticity. An explicit UPI reference can prevent duplicate
 linked captures across sources when both captures have that reference stored.
 Older captures created before migration 010 have no stored reference.
+
+Successfully parsed message bodies from Gmail, Android SMS, and iPhone Shortcut captures
+are removed from Spendora after 10 days.
+A daily cleanup runs while the API is awake, so removal can occur later if it sleeps.
+Unresolved messages remain available for review. Transaction details remain stored.
+This does not delete messages from Gmail.
