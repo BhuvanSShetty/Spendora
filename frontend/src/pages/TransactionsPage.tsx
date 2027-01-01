@@ -128,11 +128,13 @@ export function TransactionsPage({
             </select>
           </label>
         </div>
+        <div className="transaction-results" key={`${month}-${category}-${status}-${kind}-${search}-${sort}`}>
         <TransactionTable
           key={`${month}-${category}-${status}-${kind}-${search}-${sort}`}
           items={filtered}
           onEdit={onEdit}
         />
+        </div>
       </section>
       <p className="page-footnote">
         Spending totals exclude transfers, income, pending, and excluded transactions. Refunds

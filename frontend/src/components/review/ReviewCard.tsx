@@ -20,6 +20,7 @@ export function ReviewCard({
   const [remarks, setRemarks] = useState(transaction.remarks);
   const [accountId, setAccountId] = useState(transaction.accountId ?? '');
   const [isSaving, setIsSaving] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const selectedCategory = data.categories.find((item) => item.id === categoryId);
   const categoryKind = selectedKind === 'income' ? 'income' : 'expense';
   const availableCategories = data.categories.filter((item) => item.kind === categoryKind);
@@ -30,7 +31,11 @@ export function ReviewCard({
   async function confirmReview() {
     setIsSaving(true);
     try {
-      await confirmTransaction(transaction, categoryId, remarks, selectedKind, accountId || null);
+      await confirmTransaction(transaction, categoryId, remarks, selectedKind, accountId || null, async () => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        setLeaving(true);
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 220));
+      });
     } catch (error) {
       notify('Could not confirm transaction', (error as Error).message, 'error');
     } finally {
@@ -48,7 +53,7 @@ export function ReviewCard({
     }
   }
   return (
-    <article className="card review-card">
+    <article className={`card review-card${leaving ? ' is-leaving' : ''}`}>
       <div className="review-card-top">
         <CategoryIcon category={selectedCategory} />
         <span>{shortDate(transaction.date)}</span>
@@ -139,7 +144,14 @@ export function ReviewCard({
         >
           {isSaving ? <Loader2 size={16} className="spin" /> : <Check size={16} />}Confirm
         </button>
-        <button className="button button-secondary" onClick={onLater} disabled={isSaving}>
+        <button className="button button-secondary" onClick={() => {
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            onLater();
+            return;
+          }
+          setLeaving(true);
+          window.setTimeout(onLater, 220);
+        }} disabled={isSaving || leaving}>
           <Clock3 size={16} />
           Later
         </button>

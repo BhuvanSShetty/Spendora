@@ -29,6 +29,7 @@ var gmailBankDomains = []string{
 	"kotak.bank.in", "kotak.com", "hdfcbank.net", "hdfcbank.com",
 	"sbi.co.in", "icicibank.com", "axisbank.com", "canarabank.com",
 	"pnb.co.in", "bankofbaroda.com", "indusind.com", "idfcfirstbank.com",
+	"ktkbank.com", "kbl.bank.in",
 }
 
 var (
@@ -302,7 +303,7 @@ func (s *Server) RunGmailScheduler(ctx context.Context) {
 	if _, ok := loadGmailConfig(); !ok {
 		return
 	}
-	ticker := time.NewTicker(15 * time.Minute)
+	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()
 	for {
 		select {
@@ -310,7 +311,7 @@ func (s *Server) RunGmailScheduler(ctx context.Context) {
 			return
 		case <-ticker.C:
 			rows, err := s.store.Pool.Query(ctx, `SELECT user_id::text FROM gmail_connections
-				WHERE (last_sync_at IS NULL OR last_sync_at<now()-interval '15 minutes')
+				WHERE (last_sync_at IS NULL OR last_sync_at<now()-interval '1 hour')
 				AND (sync_until IS NULL OR sync_until<now()) ORDER BY last_sync_at NULLS FIRST LIMIT 50`)
 			if err != nil {
 				continue

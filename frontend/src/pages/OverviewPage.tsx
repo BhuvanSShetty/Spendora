@@ -13,6 +13,7 @@ import {
 import { TransactionTable } from '../components/transactions/TransactionTable';
 import { CategoryIcon, displayColor } from '../components/ui/CategoryIcon';
 import { CardHeading, MetricCard } from '../components/ui/Shared';
+import { AnimatedMoney } from '../components/ui/AnimatedMoney';
 
 export function OverviewPage({
   navigate,
@@ -90,14 +91,14 @@ export function OverviewPage({
       <div className="metrics-grid">
         <MetricCard
           label="Net spending"
-          value={formatMoney(summary.net)}
+          value={<AnimatedMoney value={summary.net} />}
           detail="Your expenses, less refunds"
           icon={<Wallet size={19} />}
           trend={change === undefined ? undefined : { value: change, label: 'vs. previous month' }}
         />
         <MetricCard
           label="Budget remaining"
-          value={hasBudget ? formatMoney(budget - summary.net) : 'Not set'}
+          value={hasBudget ? <AnimatedMoney value={budget - summary.net} /> : 'Not set'}
           detail={
             hasBudget ? `of ${formatMoney(budget)} monthly budget` : 'Set a budget to stay on track'
           }
@@ -106,7 +107,7 @@ export function OverviewPage({
         />
         <MetricCard
           label="Daily average"
-          value={formatMoney(summary.net / BigInt(Math.max(elapsed, 1)))}
+          value={<AnimatedMoney value={summary.net / BigInt(Math.max(elapsed, 1))} />}
           detail={`across ${elapsed} calendar days`}
           icon={<CalendarDays size={19} />}
           tone="blue"

@@ -1502,3 +1502,62 @@
   .gmail-integration > .button { width: 100%; justify-content: center; }
   .gmail-actions > .button { flex: 1 1 auto; justify-content: center; }
 }
+
+/* Subtle feedback for cards and notifications. */
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: notification-arrive 280ms cubic-bezier(.2,.8,.2,1) both;
+  }
+  .review-card, .integration-card, .budget-card {
+    transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+  }
+  @media (hover: hover) {
+    .review-card:hover, .integration-card:hover, .budget-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgb(0 0 0 / .12);
+    }
+  }
+  .review-section-tab:active, .review-kind-tab:active {
+    transform: scale(.97);
+  }
+  @keyframes notification-arrive {
+    from { opacity: 0; transform: translateY(10px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast.success > svg path {
+    stroke-dasharray: 30;
+    stroke-dashoffset: 30;
+    animation: success-check-draw 360ms 120ms ease-out forwards;
+  }
+  .review-section-tab, .review-kind-tab {
+    transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
+  }
+  .gmail-history-option {
+    transition: border-color 180ms ease, background-color 180ms ease;
+  }
+  @keyframes success-check-draw {
+    to { stroke-dashoffset: 0; }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .progress-track > span { transition: width 550ms cubic-bezier(.2,.8,.2,1), background-color 200ms ease; }
+  .review-card.is-leaving { animation: review-card-leave 220ms ease-in forwards; pointer-events: none; }
+  @keyframes review-card-leave {
+    to { opacity: 0; transform: translateY(-8px) scale(.98); }
+  }
+}
+
+.transaction-swipe-actions { display: flex; justify-content: flex-end; gap: 8px; padding-bottom: 12px; }
+.transaction-swipe-actions .button { min-height: 44px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .navigation-drawer .nav-item { transition: background-color 220ms ease, color 220ms ease; }
+  .review-complete .empty-state svg path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: review-check-draw 450ms ease-out forwards; }
+  .transaction-results { animation: results-appear 180ms ease-out both; }
+  @keyframes review-check-draw { to { stroke-dashoffset: 0; } }
+  @keyframes results-appear { from { opacity: .7; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+}

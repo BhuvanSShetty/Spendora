@@ -4,7 +4,7 @@ Spendora can connect a Gmail mailbox with Google OAuth. It searches supported
 bank sender domains, checks Gmail authentication results, and sends recognized
 transaction alerts through the existing capture and review flow. By default,
 only emails received after connection are included. Users can optionally select
-**Import the last 30 days** before connecting. Later syncs run every 15 minutes
+**Import the last 30 days** before connecting. Later syncs run every hour
 while the API is awake, and users can also choose **Sync now** under Connections.
 
 ## Google Cloud setup

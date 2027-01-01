@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, PencilLine, Trash2 } from 'lucide-react';
 import type { Transaction } from '../../types';
 import { useWorkspace } from '../../store/WorkspaceProvider';
@@ -21,6 +21,8 @@ export function TransactionTable({
   const [page, setPage] = useState(0);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
   const [busy, setBusy] = useState(false);
+  const [swiped, setSwiped] = useState<string | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   const size = compact ? 5 : transactionRowsPerPage[density];
 
@@ -70,7 +72,21 @@ export function TransactionTable({
               <article
                 className={`transaction-mobile-card ${transaction.reviewStatus === 'excluded' ? 'excluded-row' : ''}`}
                 key={transaction.id}
+                onTouchStart={(event) => { const touch = event.touches[0]; touchStart.current = { x: touch.clientX, y: touch.clientY }; }}
+                onTouchEnd={(event) => {
+                  if (!touchStart.current) return;
+                  const dx = event.changedTouches[0].clientX - touchStart.current.x;
+                  const dy = event.changedTouches[0].clientY - touchStart.current.y;
+                  touchStart.current = null;
+                  if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5) setSwiped(dx < 0 ? transaction.id : null);
+                }}
               >
+                {swiped === transaction.id && (
+                  <div className="transaction-swipe-actions">
+                    <button className="button button-secondary" onClick={() => onEdit(transaction)}><PencilLine size={16} /> Edit</button>
+                    <button className="button button-danger" onClick={() => setDeleting(transaction)}><Trash2 size={16} /> Delete</button>
+                  </div>
+                )}
                 <details>
                   <summary className="transaction-mobile-head">
                     <CategoryIcon category={category} />

@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { CheckCheck, Inbox, MessageSquareText, ShieldCheck, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CheckCheck, Inbox, Mail, MessageSquareText, ShieldCheck, Sparkles } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceProvider';
 import { EmptyState, PageHeading } from '../components/ui/Shared';
 import { CaptureCard } from '../components/review/CaptureCard';
@@ -28,7 +29,39 @@ const reviewGroups = [
 type ReviewGroup = (typeof reviewGroups)[number]['key'];
 
 export function ReviewPage() {
-  const { data } = useWorkspace();
+  const { data, gmailApi, sessionId, refresh, notify } = useWorkspace();
+  const queryClient = useQueryClient();
+  const [fetching, setFetching] = useState(false);
+  const wasSyncing = useRef(false);
+  const gmail = useQuery({
+    queryKey: ['gmail-connection', sessionId],
+    queryFn: () => gmailApi!.gmailStatus(),
+    enabled: !!gmailApi,
+    refetchInterval: (query) => query.state.data?.syncing ? 4000 : false,
+  });
+  useEffect(() => {
+    if (wasSyncing.current && gmail.data && !gmail.data.syncing) {
+      if (gmail.data.sync_error) notify('Gmail sync failed', gmail.data.sync_error, 'error');
+      else {
+        void refresh();
+        notify('Gmail sync complete', 'Your review inbox is up to date.');
+      }
+    }
+    wasSyncing.current = !!gmail.data?.syncing;
+  }, [gmail.data, notify, refresh]);
+  async function fetchGmail() {
+    if (!gmailApi || fetching) return;
+    setFetching(true);
+    try {
+      await gmailApi.syncGmail();
+      wasSyncing.current = true;
+      await queryClient.invalidateQueries({ queryKey: ['gmail-connection', sessionId] });
+    } catch (error) {
+      notify('Could not start Gmail sync', error instanceof Error ? error.message : 'Please try again.', 'error');
+    } finally {
+      setFetching(false);
+    }
+  }
   const [deferred, setDeferred] = useState<Partial<Record<ReviewGroup, string[]>>>({});
   const [section, setSection] = useState<'transactions' | 'messages'>('transactions');
   const [groupFilter, setGroupFilter] = useState<ReviewGroup>('income-refunds');
@@ -49,6 +82,11 @@ export function ReviewPage() {
         eyebrow="CAPTURE NOW. ADD CONTEXT LATER."
         title="Your review inbox"
         description="A little attention today, a clearer picture tomorrow."
+        action={gmail.data?.connected ? (
+          <button type="button" className="button button-secondary" disabled={fetching || gmail.data.syncing} onClick={() => void fetchGmail()}>
+            <Mail size={17} /> {fetching || gmail.data.syncing ? 'Fetching emails…' : 'Fetch Gmail alerts'}
+          </button>
+        ) : undefined}
       />
       <nav className="review-section-nav" aria-label="Review inbox sections">
         <button
@@ -123,7 +161,7 @@ export function ReviewPage() {
               ))}
             </div>
           ) : (
-            <section className="card">
+            <section className={pending.length === 0 ? "card review-complete" : "card"}>
               <EmptyState
                 icon={<CheckCheck size={30} />}
                 title={

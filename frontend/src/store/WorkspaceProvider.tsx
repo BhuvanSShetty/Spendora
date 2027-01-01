@@ -73,6 +73,7 @@ interface WorkspaceContextValue {
     remarks: string,
     kind?: Transaction['kind'],
     accountId?: string | null,
+    beforeUpdate?: () => Promise<void>,
   ) => Promise<void>;
   saveBudget: (categoryId: string, limitMinor: number) => Promise<void>;
   copyBudgets: (sourceMonth: string, replace: boolean) => Promise<BudgetCopyResult>;
@@ -376,10 +377,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     notify(photo ? 'Profile photo updated' : 'Profile photo removed');
   }
 
-  async function saveTransaction(draft: TransactionDraft, existing?: Transaction) {
+  async function saveTransaction(draft: TransactionDraft, existing?: Transaction, beforeUpdate?: () => Promise<void>) {
     const api = client.current;
     if (!api) throw new Error('Sign in to your workspace first.');
     const saved: Transaction = await api.saveTransaction(draft, existing);
+    if (client.current !== api) return;
+    if (beforeUpdate) await beforeUpdate();
     if (client.current !== api) return;
     await updateWorkspace((current) => ({
       ...current,
@@ -409,10 +412,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     remarks: string,
     kind: Transaction['kind'] = transaction.kind,
     accountId: string | null = transaction.accountId,
+    beforeUpdate?: () => Promise<void>,
   ) {
     await saveTransaction(
       { ...transaction, kind, categoryId: categoryId || null, accountId, remarks, reviewStatus: 'confirmed' },
       transaction,
+      beforeUpdate,
     );
   }
 

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Area,
@@ -20,6 +20,18 @@ import { allTimeTrend, breakdown, categorySpending, totals, trend } from '../../
 import { chartMoney, formatMoney } from '../../lib/money';
 import { CardHeading, EmptyState } from '../ui/Shared';
 import { displayColor } from '../ui/CategoryIcon';
+
+function useChartMotion() {
+  const [allowed, setAllowed] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setAllowed(!query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return allowed;
+}
 
 const tooltipContentStyle = {
   backgroundColor: '#202020',
@@ -68,6 +80,7 @@ export function SpendingTrend({
   large?: boolean;
   allTime?: boolean;
 }) {
+  const animate = useChartMotion();
   const [granularity, setGranularity] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const id = useId().replaceAll(':', '');
   const chartGranularity = allTime ? 'monthly' : granularity;
@@ -162,7 +175,7 @@ export function SpendingTrend({
               />
               {chartGranularity !== 'monthly' && (
                 <Line
-                  isAnimationActive={false}
+                  isAnimationActive={animate}
                   type="monotone"
                   dataKey="previous"
                   name="Previous month"
@@ -181,7 +194,7 @@ export function SpendingTrend({
                 strokeWidth={2.6}
                 fill={`url(#${id}-area)`}
                 activeDot={{ r: 5, fill: '#dfdfdf', stroke: 'white', strokeWidth: 3 }}
-                isAnimationActive={false}
+                isAnimationActive={animate}
               />
             </ComposedChart>
           </ResponsiveContainer>
@@ -207,6 +220,7 @@ export function CategoryBreakdown({
   rangeControl?: ReactNode;
   rangeDescription?: string;
 }) {
+  const animate = useChartMotion();
   const [tooltipTarget, setTooltipTarget] = useState<HTMLDivElement | null>(null);
   const { positive, credits, net, positiveTotal } = categorySpending(
     transactions,
@@ -255,7 +269,7 @@ export function CategoryBreakdown({
                         stroke="none"
                         startAngle={90}
                         endAngle={-270}
-                        isAnimationActive={false}
+                        isAnimationActive={animate}
                       >
                         {slices.map((slice) => (
                           <Cell key={slice.id} fill={displayColor(slice.color)} />
@@ -343,6 +357,7 @@ export function FrequencyChart({
   rangeControl?: ReactNode;
   rangeDescription?: string;
 }) {
+  const animate = useChartMotion();
   const groups = breakdown(
     transactions.filter((item) => item.kind === 'expense'),
     categories,
@@ -429,7 +444,7 @@ export function FrequencyChart({
                   labelStyle={tooltipTextStyle}
                 />
                 <Bar
-                  isAnimationActive={false}
+                  isAnimationActive={animate}
                   dataKey="count"
                   maxBarSize={17}
                   radius={[0, 5, 5, 0]}

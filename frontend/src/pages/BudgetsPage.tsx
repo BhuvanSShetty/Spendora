@@ -6,6 +6,7 @@ import { formatMoney, sumMoney } from '../lib/money';
 import { monthLabel } from '../lib/dates';
 import { CategoryIcon, displayColor } from '../components/ui/CategoryIcon';
 import { Badge, MetricCard, PageHeading } from '../components/ui/Shared';
+import { AnimatedMoney } from '../components/ui/AnimatedMoney';
 import { BudgetEditor } from '../components/budgets/BudgetEditor';
 import { CopyBudgetModal } from '../components/budgets/CopyBudgetModal';
 
@@ -76,7 +77,7 @@ export function BudgetsPage() {
         />
         <MetricCard
           label="Remaining"
-          value={hasBudget ? formatMoney(budget - spending) : 'Not set'}
+          value={hasBudget ? <AnimatedMoney value={budget - spending} /> : 'Not set'}
           detail={over ? `${over} categories over budget` : 'A little room for what’s next'}
           icon={over ? <TriangleAlert size={19} /> : <CheckCircle2 size={19} />}
           tone={over ? 'amber' : 'green'}
@@ -126,7 +127,7 @@ export function BudgetsPage() {
                 />
               </div>
               <div className="category-budget-footer">
-                <span>{remainingBudgetDescription(row)}</span>
+                <span>{row.hasBudget ? <><AnimatedMoney value={row.remainingMinor < 0n ? -row.remainingMinor : row.remainingMinor} /> {row.remainingMinor < 0n ? 'over' : 'left'}</> : remainingBudgetDescription(row)}</span>
                 <strong>{row.hasBudget ? `${Math.max(0, Math.round(row.ratio))}%` : '—'}</strong>
               </div>
             </article>
