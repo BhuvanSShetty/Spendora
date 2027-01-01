@@ -336,55 +336,74 @@ function LoanEditor({ onClose, onSave }: { onClose: () => void; onSave: (loan: L
   return (
     <Modal
       title="Add a loan"
-      className="loan-modal"
+      description="Track money you lent or borrowed."
+      className="loan-modal loan-editor-modal"
       onClose={() => {
         if (!saving) onClose();
       }}
     >
-      <form className="form-stack" onSubmit={submit} aria-busy={saving}>
+      <form className="form-stack loan-editor-form" onSubmit={submit} aria-busy={saving}>
+        <fieldset className="loan-type-field">
+          <legend>Loan type</legend>
+          <div className="loan-type-options">
+            {([
+              { value: 'lent', label: 'I lent', detail: 'Owed to me', icon: HandCoins },
+              { value: 'borrowed', label: 'I borrowed', detail: 'I owe money', icon: Landmark },
+            ] as const).map(({ value, label, detail, icon: Icon }) => (
+              <label key={value} className={`loan-type-option ${direction === value ? 'is-selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="loan-direction"
+                  value={value}
+                  checked={direction === value}
+                  onChange={() => setDirection(value)}
+                />
+                <Icon size={20} aria-hidden="true" />
+                <span>
+                  <strong>{label}</strong>
+                  <small>{detail}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <label>
           Person or lender
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
+            placeholder="Enter a name"
             required
             maxLength={100}
           />
         </label>
         <div className="form-row">
           <label>
-            Type
-            <select
-              value={direction}
-              onChange={(event) => setDirection(event.target.value as Loan['direction'])}
-            >
-              <option value="lent">I lent money</option>
-              <option value="borrowed">I borrowed money</option>
-            </select>
+            Amount
+            <span className="loan-amount-input">
+              <span aria-hidden="true">₹</span>
+              <input
+                inputMode="decimal"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                placeholder="0.00"
+                required
+              />
+            </span>
           </label>
           <label>
-            Amount (₹)
+            Loan date
             <input
-              inputMode="decimal"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              placeholder="0.00"
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
               required
             />
           </label>
         </div>
         <label>
-          Loan date
-          <input
-            type="date"
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-            required
-          />
-        </label>
-        <label>
           Note (optional)
-          <input value={note} onChange={(event) => setNote(event.target.value)} maxLength={200} />
+          <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="What was it for?" maxLength={200} />
         </label>
         {error && (
           <p className="form-error" role="alert">

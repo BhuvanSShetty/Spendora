@@ -1308,6 +1308,80 @@
   .loan-mobile-card-footer .button { width: 100%; }
 }
 
+.loan-editor-modal.modal {
+  width: min(500px, calc(100vw - 32px));
+  background: #161616;
+  border-color: var(--border-strong);
+  border-radius: 20px;
+  overflow-y: auto;
+}
+.loan-editor-modal .modal-inner { padding: 25px; }
+.loan-editor-modal .modal-heading { align-items: flex-start; margin-bottom: 22px; }
+.loan-editor-modal .modal-heading h2 { font-size: 24px; color: var(--ink); }
+.loan-editor-modal .modal-heading p { margin-top: 4px; font-size: 14px; }
+.loan-editor-modal .modal-heading .icon-button { flex: 0 0 40px; width: 40px; height: 40px; margin: -4px -4px 0 0; }
+.loan-editor-modal .loan-editor-form { gap: 18px; }
+.loan-type-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+.loan-type-field legend { padding: 0; margin-bottom: 8px; color: var(--ink); font-size: 13px; font-weight: 550; }
+.loan-type-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.loan-editor-modal .loan-type-option {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 11px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  cursor: pointer;
+}
+.loan-editor-modal .loan-type-option.is-selected {
+  border-color: var(--green);
+  background: var(--green-surface);
+  color: var(--green);
+}
+.loan-editor-modal .loan-type-options .loan-type-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+}
+.loan-type-option:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+.loan-type-option > svg { flex: 0 0 auto; }
+.loan-type-option > span { display: grid; gap: 3px; min-width: 0; }
+.loan-type-option strong { color: var(--ink); font-size: 14px; }
+.loan-type-option small { font-size: 11px; line-height: 1.3; font-weight: 400; }
+.loan-amount-input { position: relative; display: block; min-width: 0; }
+.loan-amount-input > span { position: absolute; top: 50%; left: 14px; transform: translateY(-50%); color: var(--muted); font-size: 16px; pointer-events: none; }
+.loan-editor-modal .loan-editor-form label .loan-amount-input input { padding-left: 36px; }
+.loan-editor-modal .modal-actions { display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; margin-top: 0; padding-top: 16px; }
+.loan-editor-modal .modal-actions .button { min-height: 46px; }
+
+@media (max-width: 720px) {
+  .loan-editor-modal.modal[open] {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)));
+    border-radius: 22px 22px 0 0;
+    border-bottom: 0;
+  }
+  .loan-editor-modal .modal-inner { padding: 20px 17px max(18px, env(safe-area-inset-bottom)); }
+  .loan-editor-modal .loan-editor-form { gap: 15px; }
+  .loan-editor-modal .form-row { grid-template-columns: minmax(0, 1fr); gap: 15px; }
+  .loan-editor-modal .form-stack input:not([type='radio']) { min-width: 0; max-width: 100%; font-size: 16px; }
+  .loan-editor-modal input[type='date'] { -webkit-appearance: none; appearance: none; text-align: left; }
+}
+
 
 
 /* Review inbox navigation and captured-message details */
