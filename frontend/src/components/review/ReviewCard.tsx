@@ -34,7 +34,7 @@ export function ReviewCard({
       await confirmTransaction(transaction, categoryId, remarks, selectedKind, accountId || null, async () => {
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         setLeaving(true);
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 220));
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 320));
       });
     } catch (error) {
       notify('Could not confirm transaction', (error as Error).message, 'error');
@@ -150,7 +150,7 @@ export function ReviewCard({
             return;
           }
           setLeaving(true);
-          window.setTimeout(onLater, 220);
+          window.setTimeout(onLater, 320);
         }} disabled={isSaving || leaving}>
           <Clock3 size={16} />
           Later

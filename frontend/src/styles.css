@@ -35,8 +35,8 @@
   --amber:#e5bf83;
   --amber-surface:rgb(210 163 93 / .16);
   --motion-ease:cubic-bezier(.2, .8, .2, 1);
-  --motion-panel:360ms;
-  --motion-ui:220ms;
+  --motion-panel:440ms;
+  --motion-ui:300ms;
   --sidebar:238px;
   --transaction-row-padding:15px;
   --transaction-icon-size:35px;
@@ -3062,7 +3062,7 @@ select option {
 
 @media (prefers-reduced-motion: no-preference) {
   #main-content > .page-content {
-    animation:page-enter 180ms ease-out both;
+    animation:page-enter 300ms var(--motion-ease) both;
   }
 
   .login-card,
@@ -3393,7 +3393,7 @@ main.skip-link-target:focus-visible > .page-content > .page-heading { outline: 2
 
 @media (max-width: 760px) {
   .transaction-mobile-card { position: relative; overflow: hidden; padding: 0; touch-action: pan-y; }
-  .transaction-mobile-card .transaction-swipe-content { position: relative; z-index: 1; padding: 17px; background: #171717; transition: transform 240ms cubic-bezier(.2,.8,.2,1); }
+  .transaction-mobile-card .transaction-swipe-content { position: relative; z-index: 1; padding: 17px; background: #171717; transition: transform 320ms cubic-bezier(.2,.8,.2,1); }
   .transaction-mobile-card .transaction-swipe-actions { position: absolute; inset: 0 0 0 auto; width: 144px; display: flex; gap: 6px; padding: 6px; align-items: stretch; }
   .transaction-swipe-actions button { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 0; border-radius: 10px; color: #fff; font: inherit; font-size: 11px; font-weight: 600; }
   .transaction-swipe-edit { background: #447b63; }

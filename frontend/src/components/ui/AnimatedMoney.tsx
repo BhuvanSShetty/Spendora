@@ -14,7 +14,7 @@ export function AnimatedMoney({ value }: { value: bigint }) {
     let frame = 0;
     const start = performance.now();
     function tick(now: number) {
-      const progress = Math.min((now - start) / 450, 1);
+      const progress = Math.min((now - start) / 650, 1);
       const step = BigInt(Math.round((1 - (1 - progress) ** 3) * 1000));
       const next = from + (value - from) * step / 1000n;
       current.current = next;
