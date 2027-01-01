@@ -242,6 +242,20 @@ export class ApiClient {
     return this.request<{ local: boolean }>('/v1/auth/status');
   }
 
+  requestPasswordReset(email: string) {
+    return this.request<{ status: string }>('/v1/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  resetPassword(token: string, password: string) {
+    return this.request<{ status: string }>('/v1/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
+    });
+  }
+
   async restoreSession(): Promise<string> {
     const response = await this.request<{ access_token: string }>('/v1/auth/session', {
       credentials: 'same-origin',

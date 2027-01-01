@@ -172,6 +172,11 @@ export function LoginPage({
                     : 'Sign in'}
                 {!saving && <ArrowRight size={17} aria-hidden="true" />}
               </button>
+              {status.local && !registering && (
+                <a className="text-button auth-forgot-link" href="/forgot-password">
+                  Forgot password?
+                </a>
+              )}
             </form>
           )}
           {!status && statusError && (

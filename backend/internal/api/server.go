@@ -99,6 +99,8 @@ func (s *Server) Handler() http.Handler {
 		root.HandleFunc("POST /v1/auth/sign-in", s.localSignIn)
 		root.HandleFunc("POST /v1/auth/register", s.localRegister)
 		root.HandleFunc("POST /v1/auth/sign-out", s.localSignOut)
+		root.HandleFunc("POST /v1/auth/forgot-password", s.requestPasswordReset)
+		root.HandleFunc("POST /v1/auth/reset-password", s.resetPassword)
 	}
 	root.Handle("POST /v1/reminders/verification", s.authenticate(http.HandlerFunc(s.sendReminderVerification)))
 	root.Handle("POST /v1/reminders/verification/confirm", s.authenticate(http.HandlerFunc(s.confirmReminderVerification)))

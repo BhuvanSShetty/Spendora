@@ -2725,6 +2725,12 @@ select {
   gap:10px;
 }
 
+.auth-forgot-link {
+  justify-self:center;
+  text-decoration:underline;
+  text-underline-offset:4px;
+}
+
 .auth-switch {
   display:flex;
   align-items:center;

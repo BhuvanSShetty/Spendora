@@ -104,7 +104,7 @@ func (s *Server) localSignIn(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 401, "invalid_credentials", "The email or password is incorrect.")
 		return
 	}
-	s.issueLocalSession(w, r, userID)
+	s.issueLocalSession(w, r, userID, expected)
 }
 
 func (s *Server) localRegister(w http.ResponseWriter, r *http.Request) {
@@ -165,10 +165,10 @@ func (s *Server) localRegister(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	s.issueLocalSession(w, r, userID)
+	s.issueLocalSession(w, r, userID, derived)
 }
 
-func (s *Server) issueLocalSession(w http.ResponseWriter, r *http.Request, userID string) {
+func (s *Server) issueLocalSession(w http.ResponseWriter, r *http.Request, userID string, passwordHash []byte) {
 	random := make([]byte, 32)
 	if _, err := rand.Read(random); err != nil {
 		writeError(w, 500, "sign_in_unavailable", "Sign-in is temporarily unavailable.")
@@ -176,9 +176,19 @@ func (s *Server) issueLocalSession(w http.ResponseWriter, r *http.Request, userI
 	}
 	token := localSessionPrefix + base64.RawURLEncoding.EncodeToString(random)
 	digest := sha256.Sum256([]byte(token))
-	_, err := s.store.Pool.Exec(r.Context(), "WITH expired AS (DELETE FROM local_sessions WHERE expires_at <= now()) INSERT INTO local_sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)", digest[:], userID, time.Now().Add(localSessionLifetime))
+	// Hold a shared lock on the current password while creating the session.
+	// A concurrent password reset must either precede this check or revoke this session.
+	result, err := s.store.Pool.Exec(r.Context(), `WITH active AS (
+		SELECT user_id FROM local_sign_in WHERE user_id=$2 AND password_hash=$4 FOR SHARE
+	), expired AS (DELETE FROM local_sessions WHERE expires_at <= now())
+	INSERT INTO local_sessions(token_hash,user_id,expires_at) SELECT $1,user_id,$3 FROM active`,
+		digest[:], userID, time.Now().Add(localSessionLifetime), passwordHash)
 	if err != nil {
 		writeError(w, 503, "sign_in_unavailable", "Sign-in is temporarily unavailable.")
+		return
+	}
+	if result.RowsAffected() == 0 {
+		writeError(w, 401, "invalid_credentials", "The email or password is incorrect.")
 		return
 	}
 	claims := jwt.RegisteredClaims{

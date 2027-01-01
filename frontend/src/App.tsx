@@ -24,6 +24,7 @@ import { useWorkspace } from './store/WorkspaceProvider';
 import { greetingForTime, MONTHS } from './lib/dates';
 import { PAGE_TITLES, Sidebar } from './components/layout/Sidebar';
 import { LoginPage } from './components/layout/LoginPage';
+import { PasswordResetPage } from './components/layout/PasswordResetPage';
 import { ExpenseModal } from './components/transactions/ExpenseModal';
 import { Modal, Toasts } from './components/ui/Shared';
 import { AvatarContent } from './components/ui/ProfileAvatar';
@@ -46,7 +47,11 @@ function isWorkspacePage(route: string): route is Page {
   return Object.hasOwn(PAGE_TITLES, route);
 }
 
-type AuthRoute = '' | 'login' | 'register';
+type AuthRoute = '' | 'login' | 'register' | 'forgot-password' | 'reset-password';
+
+function isAuthRoute(route: string): route is AuthRoute {
+  return ['', 'login', 'register', 'forgot-password', 'reset-password'].includes(route);
+}
 
 export default function App() {
   const { signedIn, restoringSession, sessionError, retrySession } = useWorkspace();
@@ -60,7 +65,7 @@ export default function App() {
       normalizeLegacyHash(
         window.location,
         window.history,
-        (value) => isWorkspacePage(value) || value === 'login' || value === 'register',
+        (value) => isWorkspacePage(value) || isAuthRoute(value),
       );
       setRoute(next);
     };
@@ -76,7 +81,9 @@ export default function App() {
   // Redirect protected routes after the session has been restored.
   useLayoutEffect(() => {
     if (restoringSession || sessionError) return;
-    const next = signedIn
+    const next = route === 'forgot-password' || route === 'reset-password'
+      ? route
+      : signedIn
       ? route === ''
         ? ''
         : isWorkspacePage(route)
@@ -119,7 +126,7 @@ export default function App() {
       const url = new URL(anchor.href, window.location.href);
       if (url.origin !== window.location.origin || url.search || url.hash) return;
       const next = routeFromLocation(url);
-      if (!isWorkspacePage(next) && next !== '' && next !== 'login' && next !== 'register') return;
+      if (!isWorkspacePage(next) && !isAuthRoute(next)) return;
       event.preventDefault();
       navigate(next);
     }
@@ -135,6 +142,9 @@ export default function App() {
   }
 
   // The public landing page doesn't need private workspace data to render.
+  if (route === 'forgot-password' || route === 'reset-password') {
+    return <PasswordResetPage key={route} mode={route === 'forgot-password' ? 'request' : 'reset'} onBack={() => navigate('login', true)} />;
+  }
   if (route === '') {
     return <LandingPage signedIn={signedIn} onNavigate={navigate} />;
   }
