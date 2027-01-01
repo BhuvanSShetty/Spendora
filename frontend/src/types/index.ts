@@ -93,7 +93,7 @@ export interface WorkspaceData {
   budgets: Budget[];
   credentials: Credential[];
   captures: CaptureSummary[];
-  profile: { name: string; email?: string; timezone: string; captureEnabled: boolean; photoVersion: number; photoStorageEnabled: boolean };
+  profile: { name: string; email?: string; timezone: string; captureEnabled: boolean; gmailConnected?: boolean; photoVersion: number; photoStorageEnabled: boolean };
 }
 
 export interface Toast {

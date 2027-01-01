@@ -30,7 +30,7 @@ export function GmailConnectionCard() {
     url.searchParams.delete('gmail');
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
     if (result === 'error') setError('Gmail authorization did not finish. Please connect again.');
-    if (result === 'connected') notify('Gmail connected', 'Bank alerts are being checked.');
+    if (result === 'connected') { notify('Gmail connected', 'Bank alerts are being checked.'); void refresh(); }
   }, [notify]);
 
   useEffect(() => {
@@ -58,6 +58,7 @@ export function GmailConnectionCard() {
         const result = await gmailApi.disconnectGmail();
         setConfirmDisconnect(false);
         lastSync.current = null;
+        void refresh();
         notify('Gmail disconnected', result.google_revoked
           ? 'Google access was revoked.'
           : 'Local access was removed. You can also remove Spendora in your Google Account permissions.');

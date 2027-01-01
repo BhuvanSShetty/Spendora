@@ -342,7 +342,7 @@ export class ApiClient {
     const [profile, categoryData, accountData, credentials, budgets, captureData, transactions] =
       await Promise.all([
         this.request<{
-          user: { display_name: string; email?: string; timezone: string; photo_version?: number };
+          user: { display_name: string; email?: string; timezone: string; photo_version?: number; gmail_connected?: boolean };
           capabilities: { automatic_capture: boolean; profile_photos?: boolean };
         }>('/v1/me'),
         this.request<{ items: Category[] }>('/v1/categories'),
@@ -375,6 +375,7 @@ export class ApiClient {
         email: profile.user.email,
         timezone: profile.user.timezone,
         captureEnabled: profile.capabilities.automatic_capture,
+        gmailConnected: !!profile.user.gmail_connected,
         photoVersion: profile.user.photo_version || 0,
         photoStorageEnabled: !!profile.capabilities.profile_photos,
       },

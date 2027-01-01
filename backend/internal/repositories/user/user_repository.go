@@ -20,7 +20,7 @@ func (s *Repository) Identity(ctx context.Context, issuer, subject string) (doma
 
 func (s *Repository) User(ctx context.Context, id string) (domain.User, error) {
 	var u domain.User
-	err := s.Pool.QueryRow(ctx, `SELECT id::text,display_name,timezone,COALESCE((SELECT email FROM local_sign_in WHERE user_id=users.id), ''),CASE WHEN profile_photo_key IS NULL THEN 0 ELSE profile_photo_version END FROM users WHERE id=$1`, id).Scan(&u.ID, &u.DisplayName, &u.Timezone, &u.Email, &u.PhotoVersion)
+	err := s.Pool.QueryRow(ctx, `SELECT id::text,display_name,timezone,COALESCE((SELECT email FROM local_sign_in WHERE user_id=users.id), ''),CASE WHEN profile_photo_key IS NULL THEN 0 ELSE profile_photo_version END, EXISTS(SELECT 1 FROM gmail_connections WHERE user_id=users.id) FROM users WHERE id=$1`, id).Scan(&u.ID, &u.DisplayName, &u.Timezone, &u.Email, &u.PhotoVersion, &u.GmailConnected)
 	return u, shared.Translate(err)
 }
 

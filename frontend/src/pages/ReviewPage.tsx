@@ -82,9 +82,9 @@ export function ReviewPage() {
         eyebrow="CAPTURE NOW. ADD CONTEXT LATER."
         title="Your review inbox"
         description="A little attention today, a clearer picture tomorrow."
-        action={gmail.data?.connected ? (
-          <button type="button" className="button button-secondary" disabled={fetching || gmail.data.syncing} onClick={() => void fetchGmail()}>
-            <Mail size={17} /> {fetching || gmail.data.syncing ? 'Fetching emails…' : 'Fetch Gmail alerts'}
+        action={data.profile.gmailConnected ? (
+          <button type="button" className="button button-secondary" disabled={fetching || !!gmail.data?.syncing} onClick={() => void fetchGmail()}>
+            <Mail size={17} /> {fetching || gmail.data?.syncing ? 'Fetching emails…' : 'Fetch Gmail alerts'}
           </button>
         ) : undefined}
       />

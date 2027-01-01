@@ -1081,3 +1081,10 @@
     outline-offset: 2px;
   }
 }
+
+/* The summary supplies the row padding, including when it slides. */
+@media (max-width: 760px) {
+  .transaction-mobile-card .transaction-swipe-content { padding: 0; }
+  .transaction-mobile-head { padding: 13px 14px; }
+  .transaction-mobile-name { min-width: 0; }
+}
