@@ -63,7 +63,7 @@ export function LoansPage() {
   }
 
   return (
-    <div className="page-content">
+    <div className="page-content loans-page">
       <PageHeading
         title="Loans & lending"
         description="Track money you’ve lent or borrowed and record repayments."
@@ -81,7 +81,7 @@ export function LoansPage() {
       />
 
       {!loading && !loadError && (
-        <div className="metrics-grid budget-metrics">
+        <div className="metrics-grid budget-metrics loan-metrics">
           <MetricCard
             label="Owed to you"
             value={formatMoney(sumMoney(lent, remaining))}
@@ -105,7 +105,7 @@ export function LoansPage() {
         </div>
       )}
 
-      <section className="card" aria-busy={loading}>
+      <section className="card loans-panel" aria-label="Loan list" aria-busy={loading}>
         {loading ? (
           <p className="table-summary" role="status">
             Loading loans…
@@ -167,7 +167,6 @@ export function LoansPage() {
                           <strong>{loan.name}</strong>
                           <small>
                             <LoanDate date={loan.date} />
-                            {loan.note && ` · ${loan.note}`}
                           </small>
                         </span>
                       </div>
@@ -175,6 +174,7 @@ export function LoansPage() {
                         {loan.direction === 'lent' ? 'Lent' : 'Borrowed'}
                       </Badge>
                     </div>
+                    {loan.note && <p className="loan-mobile-note">{loan.note}</p>}
                     <dl className="loan-mobile-amounts">
                       <div>
                         <dt>Loan amount</dt>
@@ -189,6 +189,12 @@ export function LoansPage() {
                         <dd>{formatMoney(remaining(loan))}</dd>
                       </div>
                     </dl>
+                    <progress
+                      className="loan-mobile-progress"
+                      value={loan.repaidMinor}
+                      max={loan.amountMinor || 1}
+                      aria-label={`${loan.name} repayment progress`}
+                    />
                     <div className="loan-mobile-card-footer">
                       <Badge tone={remaining(loan) ? 'amber' : 'green'}>
                         {remaining(loan) ? 'Outstanding' : 'Settled'}
@@ -330,6 +336,7 @@ function LoanEditor({ onClose, onSave }: { onClose: () => void; onSave: (loan: L
   return (
     <Modal
       title="Add a loan"
+      className="loan-modal"
       onClose={() => {
         if (!saving) onClose();
       }}
@@ -464,6 +471,7 @@ function LoanDetails({
   return (
     <Modal
       title={`Repayments · ${loan.name}`}
+      className="loan-modal"
       description={
         outstanding ? `${formatMoney(outstanding)} remaining` : 'This loan is fully settled.'
       }
