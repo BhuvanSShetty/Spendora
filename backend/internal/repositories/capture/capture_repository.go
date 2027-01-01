@@ -21,6 +21,24 @@ var savedReferencePattern = regexp.MustCompile(`(?i)^[x*• .-]*[0-9]{4}$`)
 func (s *Repository) Capture(ctx context.Context, userID, credentialID string, input domain.CaptureInput, prepared domain.PreparedCapture) (domain.Capture, bool, error) {
 	return shared.Idempotent(ctx, s.Pool, userID, input.ClientEventID, "capture", input, func(tx pgx.Tx) (domain.Capture, error) {
 		capture := domain.Capture{ID: domain.NewID(), ClientEventID: input.ClientEventID, Status: prepared.Status, Reason: prepared.Reason}
+		reference := parser.BankReference(input.Message)
+		if prepared.Transaction != nil && reference != "" {
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, userID+":"+reference); err != nil {
+				return capture, err
+			}
+			var duplicate bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM capture_events c
+				JOIN transactions t ON t.user_id=c.user_id AND t.id=c.transaction_id
+				WHERE c.user_id=$1 AND c.bank_reference=$2 AND c.status='linked' AND t.kind=$3)`,
+				userID, reference, prepared.Transaction.Kind).Scan(&duplicate); err != nil {
+				return capture, err
+			}
+			if duplicate {
+				capture.Status, capture.Reason = "ignored", "duplicate_bank_reference"
+				prepared.Transaction = nil
+				prepared.EncryptedPayload = nil
+			}
+		}
 		if prepared.Transaction != nil {
 			suffix := parser.AccountLastFour(input.Message)
 			if suffix != "" {
@@ -55,9 +73,9 @@ func (s *Repository) Capture(ctx context.Context, userID, credentialID string, i
 			capture.TransactionID = &t.ID
 		}
 		err := tx.QueryRow(ctx, `INSERT INTO capture_events
-            (id,user_id,credential_id,client_event_id,source,sender,encrypted_payload,parser_version,message_received_at,status,reason,transaction_id)
-            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING received_at`,
-			capture.ID, userID, shared.Optional(credentialID), input.ClientEventID, prepared.Source, input.Sender, prepared.EncryptedPayload, prepared.ParserVersion, input.MessageReceivedAt, capture.Status, capture.Reason, capture.TransactionID).Scan(&capture.ReceivedAt)
+            (id,user_id,credential_id,client_event_id,source,sender,encrypted_payload,parser_version,message_received_at,status,reason,transaction_id,bank_reference)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING received_at`,
+			capture.ID, userID, shared.Optional(credentialID), input.ClientEventID, prepared.Source, input.Sender, prepared.EncryptedPayload, prepared.ParserVersion, input.MessageReceivedAt, capture.Status, capture.Reason, capture.TransactionID, shared.Optional(reference)).Scan(&capture.ReceivedAt)
 		return capture, err
 	})
 }

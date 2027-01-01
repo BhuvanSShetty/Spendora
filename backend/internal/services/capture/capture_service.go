@@ -54,6 +54,15 @@ func (s *CaptureService) RequireAccess(_ context.Context, userID string) error {
 }
 
 func (s *CaptureService) Submit(ctx context.Context, userID, credentialID string, input domain.CaptureInput) (domain.Capture, bool, error) {
+	return s.submit(ctx, userID, credentialID, "", input)
+}
+
+// SubmitGmail accepts only messages selected by the Gmail integration.
+func (s *CaptureService) SubmitGmail(ctx context.Context, userID string, input domain.CaptureInput) (domain.Capture, bool, error) {
+	return s.submit(ctx, userID, "", "gmail", input)
+}
+
+func (s *CaptureService) submit(ctx context.Context, userID, credentialID, source string, input domain.CaptureInput) (domain.Capture, bool, error) {
 	if err := input.Validate(); err != nil {
 		return domain.Capture{}, false, fmt.Errorf("%w: %s", domain.ErrInvalid, err)
 	}
@@ -80,9 +89,11 @@ func (s *CaptureService) Submit(ctx context.Context, userID, credentialID string
 			return domain.Capture{}, false, err
 		}
 	}
-	source := "android_sms"
-	if credentialID != "" {
-		source = "ios_shortcut"
+	if source == "" {
+		source = "android_sms"
+		if credentialID != "" {
+			source = "ios_shortcut"
+		}
 	}
 	prepared := domain.PreparedCapture{
 		Source: source, EncryptedPayload: encrypted, ParserVersion: parser.Version,

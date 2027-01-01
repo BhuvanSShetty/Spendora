@@ -22,6 +22,8 @@ var (
 	refundPattern            = regexp.MustCompile(`(?i)\b(refund|refunded|reversal|reversed)\b`)
 	cardPaymentPattern       = regexp.MustCompile(`(?i)(credit card.*(?:payment|repayment)|(?:payment|repayment).*credit card)`)
 	merchantPattern          = regexp.MustCompile(`(?i)\b(?:at|to)\s+([\p{L}\p{N}][\p{L}\p{N} .&@_/-]{0,79})`)
+	creditSenderPattern      = regexp.MustCompile(`(?i)\bfrom\s+([\p{L}\p{N}][\p{L}\p{N} .&@_/-]{0,79}?)\s+(?:under\s+upi|on\s+\d|via\s+upi)\b`)
+	bankReferencePattern     = regexp.MustCompile(`(?i)\bupi\s+(?:reference(?:\s+number)?|ref(?:no|\s+no\.?)?)(?:\s*\(rrn\))?\s*[:.#-]?\s*([0-9]{10,16})\b`)
 	favourPattern            = regexp.MustCompile(`(?i)\bfv\.\s*([\p{L}\p{N}][\p{L}\p{N} &@_/-]{0,79})`)
 	merchantReferencePattern = regexp.MustCompile(`(?i)\.\s*(?:upi|imps|neft|ref(?:erence)?)\b`)
 	transactionDatePattern   = regexp.MustCompile(`(?i)\bon\s+(\d{1,2}[-/]\d{1,2}[-/](?:\d{4}|\d{2}))\b`)
@@ -31,6 +33,14 @@ type Result struct {
 	Status      string
 	Reason      string
 	Transaction *domain.TransactionInput
+}
+
+// BankReference identifies a UPI reference only when its label is explicit.
+func BankReference(message string) string {
+	if match := bankReferencePattern.FindStringSubmatch(message); len(match) == 2 {
+		return match[1]
+	}
+	return ""
 }
 
 func Ignored(message string) (Result, bool) {
@@ -78,7 +88,9 @@ func Parse(input domain.CaptureInput, date string) Result {
 		return Result{Status: "needs_input", Reason: "invalid_amount"}
 	}
 	merchant := ""
-	if m := favourPattern.FindStringSubmatch(message); len(m) == 2 {
+	if m := creditSenderPattern.FindStringSubmatch(message); credit && !debit && len(m) == 2 {
+		merchant = strings.TrimSpace(m[1])
+	} else if m := favourPattern.FindStringSubmatch(message); len(m) == 2 {
 		merchant = strings.TrimSpace(m[1])
 	} else if m := merchantPattern.FindStringSubmatch(message); len(m) == 2 {
 		merchant = m[1]

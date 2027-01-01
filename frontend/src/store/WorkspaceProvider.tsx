@@ -43,6 +43,7 @@ interface WorkspaceContextValue {
     | 'sendTestReminder'
   > | null;
   captureApi: Pick<ApiClient, 'getCaptureMessage' | 'dismissCapture'> | null;
+  gmailApi: Pick<ApiClient, 'gmailStatus' | 'connectGmail' | 'syncGmail' | 'disconnectGmail'> | null;
   loanApi: Pick<
     ApiClient,
     'listLoans' | 'createLoan' | 'listLoanRepayments' | 'recordLoanRepayment'
@@ -636,6 +637,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setDensity,
         reminderApi: client.current,
         captureApi: client.current,
+        gmailApi: client.current,
         loanApi: client.current,
         sessionId,
         signedIn,

@@ -37,6 +37,9 @@ type Server struct {
 	config       config.Config
 	store        *store.Store
 	usersService *usersservice.UserService
+	captures     *capturesservice.CaptureService
+	cipher       *secure.Cipher
+	gmailSlots   chan struct{}
 	router       http.Handler
 	logger       *slog.Logger
 	localUserID  string
@@ -68,7 +71,7 @@ func New(c config.Config, db *store.Store, cipher *secure.Cipher, logger *slog.L
 		Loans:              loanscontroller.New(loansservice.New(db), responses),
 	})
 	return &Server{
-		config: c, store: db, usersService: users, router: router,
+		config: c, store: db, usersService: users, captures: captures, cipher: cipher, gmailSlots: make(chan struct{}, 3), router: router,
 		logger: logger, localUserID: localUserID,
 		limiter:      &Limiter{entries: map[string]rateEntry{}},
 		reminderWake: make(chan struct{}, 1),
@@ -92,6 +95,11 @@ func (s *Server) Handler() http.Handler {
 	})
 	root.HandleFunc("GET /health/cron", s.reminderSchedulerHealth)
 	root.HandleFunc("GET /v1/auth/status", s.signInStatus)
+	root.HandleFunc("GET /v1/integrations/gmail/callback", s.gmailCallback)
+	root.Handle("GET /v1/integrations/gmail", s.authenticate(http.HandlerFunc(s.gmailStatus)))
+	root.Handle("POST /v1/integrations/gmail/connect", s.authenticate(http.HandlerFunc(s.gmailConnect)))
+	root.Handle("POST /v1/integrations/gmail/sync", s.authenticate(http.HandlerFunc(s.gmailSyncRequest)))
+	root.Handle("DELETE /v1/integrations/gmail", s.authenticate(http.HandlerFunc(s.gmailDisconnect)))
 	root.Handle("POST /v1/android/session", s.authenticate(http.HandlerFunc(s.createAndroidSession)))
 	root.Handle("DELETE /v1/android/session", s.authenticate(http.HandlerFunc(s.revokeAndroidSession)))
 	if s.config.Environment == "local" || s.config.AuthMode == "password" {

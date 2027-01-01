@@ -14,6 +14,7 @@ import {
 import type { Credential } from '../types';
 import { useWorkspace } from '../store/WorkspaceProvider';
 import { Badge, CardHeading, EmptyState, Modal, PageHeading } from '../components/ui/Shared';
+import { GmailConnectionCard } from '../components/connections/GmailConnectionCard';
 
 export function ConnectionsPage() {
   const { data, createCredential, revokeCredential, notify } = useWorkspace();
@@ -63,6 +64,7 @@ export function ConnectionsPage() {
         description="Bring transaction messages into your workspace, then add the context when you have time."
       />
       <div className="connection-grid">
+        <GmailConnectionCard />
         <section className="card integration-card android-integration">
           <div className="integration-top">
             <span className="integration-icon android">

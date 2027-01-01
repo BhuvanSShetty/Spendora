@@ -200,6 +200,35 @@ export class ApiClient {
       { signal },
     );
   }
+
+  gmailStatus() {
+    return this.request<{
+      configured: boolean;
+      connected: boolean;
+      email: string;
+      last_sync_at: string | null;
+      syncing: boolean;
+      sync_error: string;
+    }>('/v1/integrations/gmail');
+  }
+
+  connectGmail(importHistory: boolean) {
+    return this.request<{ url: string }>('/v1/integrations/gmail/connect', {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: JSON.stringify({ import_history: importHistory }),
+    });
+  }
+
+  syncGmail() {
+    return this.request<{ status: string }>('/v1/integrations/gmail/sync', { method: 'POST' });
+  }
+
+  disconnectGmail() {
+    return this.request<{ disconnected: boolean; google_revoked: boolean }>('/v1/integrations/gmail', {
+      method: 'DELETE',
+    });
+  }
   dismissCapture(id: string) {
     return this.request<void>(`/v1/captures/${encodeURIComponent(id)}/dismiss`, { method: 'POST' });
   }
