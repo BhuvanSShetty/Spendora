@@ -145,6 +145,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
+      autoFocus={className.split(/\s+/).includes('navigation-drawer')}
       className={`modal ${className}`}
       aria-labelledby={titleId.current}
       onCancel={(event) => {
