@@ -233,21 +233,6 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
   const [help, setHelp] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [displayedPage, setDisplayedPage] = useState(page);
-  const [pageExiting, setPageExiting] = useState(false);
-
-  useEffect(() => {
-    if (page === displayedPage) { setPageExiting(false); return; }
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setDisplayedPage(page);
-      setPageExiting(false);
-      return;
-    }
-    setPageExiting(true);
-    const timer = window.setTimeout(() => { setDisplayedPage(page); setPageExiting(false); }, 160);
-    return () => window.clearTimeout(timer);
-  }, [page, displayedPage]);
-
   const searchRef = useRef<HTMLInputElement>(null);
   const moreRef = useRef<HTMLDivElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
@@ -265,7 +250,7 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
   useLayoutEffect(() => {
     document.title = `${PAGE_TITLES[page]} · Spendora`;
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [displayedPage]);
+  }, [page]);
 
   // Global shortcuts are ignored while the user is typing or a dialog is open.
   useEffect(() => {
@@ -437,23 +422,23 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
             }
           }}
         >
-          <div key={displayedPage} className={`workspace-page-transition${pageExiting ? ' is-exiting' : ''}`} inert={pageExiting}>
-          {displayedPage === 'overview' && (
+          <div key={page} className="workspace-page-transition">
+          {page === 'overview' && (
             <OverviewPage navigate={navigate} onEdit={(existing) => setExpense({ existing })} />
           )}
-          {displayedPage === 'transactions' && (
+          {page === 'transactions' && (
             <TransactionsPage
               onEdit={(existing) => setExpense({ existing })}
               search={search}
               setSearch={setSearch}
             />
           )}
-          {displayedPage === 'analytics' && <AnalyticsPage />}
-          {displayedPage === 'budgets' && <BudgetsPage />}
-          {displayedPage === 'loans' && <LoansPage />}
-          {displayedPage === 'review' && <ReviewPage />}
-          {displayedPage === 'connections' && <ConnectionsPage />}
-          {displayedPage === 'settings' && <SettingsPage />}
+          {page === 'analytics' && <AnalyticsPage />}
+          {page === 'budgets' && <BudgetsPage />}
+          {page === 'loans' && <LoansPage />}
+          {page === 'review' && <ReviewPage />}
+          {page === 'connections' && <ConnectionsPage />}
+          {page === 'settings' && <SettingsPage />}
           </div>
           <SetupGuide key={data.profile.email} page={page} navigate={navigate} />
         </main>

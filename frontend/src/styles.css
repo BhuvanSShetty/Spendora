@@ -3404,7 +3404,6 @@ main.skip-link-target:focus-visible > .page-content > .page-heading { outline: 2
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .workspace-page-transition { animation: workspace-page-in 420ms cubic-bezier(.2,.75,.2,1) both; transition: opacity 160ms ease, transform 160ms ease; }
-  .workspace-page-transition.is-exiting { opacity: 0; transform: translateY(-6px); pointer-events: none; }
-  @keyframes workspace-page-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .workspace-page-transition { animation: workspace-page-in 180ms ease-out both; }
+  @keyframes workspace-page-in { from { opacity: .88; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 }
