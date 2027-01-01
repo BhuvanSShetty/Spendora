@@ -1463,21 +1463,42 @@
 .gmail-history-option {
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.85rem;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: 12px;
+  background: var(--surface-soft);
   cursor: pointer;
 }
+.gmail-history-option.selected { border-color: var(--green); }
 .gmail-history-option input {
-  margin-top: 0.2rem;
-  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 2px 0 0;
+  accent-color: var(--green);
 }
 .gmail-history-option span,
 .gmail-history-option small {
   display: block;
 }
 .gmail-history-option small {
-  margin-top: 0.25rem;
+  margin-top: 5px;
   color: var(--muted);
+  line-height: 1.5;
+}
+.gmail-integration .gmail-icon { color: var(--green); background: var(--green-surface); }
+.gmail-integration > h2 { color: var(--ink); }
+.gmail-privacy { display: flex; gap: 12px; margin-top: 20px; padding: 15px; border: 1px solid var(--border); border-radius: 12px; }
+.gmail-privacy svg { color: var(--green); flex: 0 0 auto; margin-top: 2px; }
+.gmail-privacy strong, .gmail-history-option strong { font-size: 14px; color: var(--ink); }
+.gmail-privacy p, .gmail-account p { margin: 5px 0 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
+.gmail-account { margin-top: 18px; padding: 15px; background: var(--surface-soft); border-radius: 12px; overflow-wrap: anywhere; }
+.gmail-actions { margin-top: 16px; }
+.gmail-confirm { margin-top: 16px; }
+.gmail-confirm .gmail-actions { margin-top: 0; }
+@media (max-width: 600px) {
+  .gmail-integration > .button { width: 100%; justify-content: center; }
+  .gmail-actions > .button { flex: 1 1 auto; justify-content: center; }
 }

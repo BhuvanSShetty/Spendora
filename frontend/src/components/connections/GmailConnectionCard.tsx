@@ -76,29 +76,26 @@ export function GmailConnectionCard() {
   return (
     <section className="card integration-card gmail-integration">
       <div className="integration-top">
-        <span className="integration-icon"><Mail size={28} /></span>
+        <span className="integration-icon gmail-icon"><Mail size={24} /></span>
         <Badge tone={data?.connected ? 'green' : 'neutral'}>{data?.connected ? 'Connected' : 'Gmail'}</Badge>
       </div>
       <h2>Gmail bank alerts</h2>
       <p>Connect Gmail to bring matching bank transaction emails into your Review inbox.</p>
-      <div className="android-capture-note">
+      <div className="gmail-privacy">
         <ShieldCheck size={18} />
-        <p>
-          Google grants read access to Gmail. Spendora searches supported bank domains and checks
-          authenticated alerts. OTPs and unrelated emails are skipped.
-        </p>
+        <div><strong>Read-only access</strong><p>Spendora checks supported bank alerts. Messages containing OTPs are skipped.</p></div>
       </div>
       {status.isError && <p className="form-error" role="alert">{status.error.message}</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
       {data?.sync_error && <p className="form-error" role="alert">{data.sync_error}</p>}
       {data?.connected ? (
         <>
-          <p><strong>{data.email}</strong></p>
-          <p className="form-note">
+          <div className="gmail-account"><strong>{data.email}</strong>
+          <p>
             {data.syncing ? 'Syncing bank emails…' : data.last_sync_at
               ? 'Last synced ' + new Date(data.last_sync_at).toLocaleString()
               : 'Waiting for the first sync.'}
-          </p>
+          </p></div>
           <div className="gmail-actions">
             <button className="button button-primary" disabled={busy || data.syncing} onClick={() => void act('sync')}>
               <RefreshCw size={16} /> {data.syncing ? 'Syncing…' : 'Sync now'}
@@ -119,7 +116,7 @@ export function GmailConnectionCard() {
         </>
       ) : (
         <>
-          <label className="gmail-history-option">
+          <label className={`gmail-history-option${importHistory ? ' selected' : ''}`}>
             <input
               type="checkbox"
               checked={importHistory}
@@ -128,7 +125,7 @@ export function GmailConnectionCard() {
             />
             <span>
               <strong>Import the last 30 days</strong>
-              <small>Optional. Leave unchecked to start with new emails only.</small>
+              <small>Include earlier bank alerts. Otherwise, capture starts from today.</small>
             </span>
           </label>
           {data && (!data.configured || !sameOriginProxy) && (
