@@ -422,7 +422,6 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
             }
           }}
         >
-          <div key={page} className="workspace-page-transition">
           {page === 'overview' && (
             <OverviewPage navigate={navigate} onEdit={(existing) => setExpense({ existing })} />
           )}
@@ -439,7 +438,6 @@ function Workspace({ page, onNavigate }: { page: Page; onNavigate: (page: Page) 
           {page === 'review' && <ReviewPage />}
           {page === 'connections' && <ConnectionsPage />}
           {page === 'settings' && <SettingsPage />}
-          </div>
           <SetupGuide key={data.profile.email} page={page} navigate={navigate} />
         </main>
         <footer className="app-footer">

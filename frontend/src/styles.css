@@ -3061,10 +3061,6 @@ select option {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #main-content > .page-content {
-    animation:page-enter 300ms var(--motion-ease) both;
-  }
-
   .login-card,
   .toast {
     animation:content-enter var(--motion-panel) var(--motion-ease) both;
@@ -3401,9 +3397,4 @@ main.skip-link-target:focus-visible > .page-content > .page-heading { outline: 2
 }
 @media (prefers-reduced-motion: reduce) {
   .transaction-mobile-card .transaction-swipe-content { transition: none; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .workspace-page-transition { animation: workspace-page-in 180ms ease-out both; }
-  @keyframes workspace-page-in { from { opacity: .88; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 }
